@@ -2,6 +2,11 @@
 
 Initial GitHub Actions implementation for Binance public-market-data checks and the SOLUSDT seven-indicator framework. **No order execution or private account data.**
 
+## Development workflow
+- This is a personal research project; development and fixes are committed directly to `main`.
+- GitHub Actions is used for testing and market-data validation after changes.
+- Stable milestones may be tagged (for example, `v0.1.0`) for rollback/reference. No long-lived development branches or PR workflow.
+
 ## Run workflow
 1. Open Actions.
 2. Select “SOLUSDT V2 analysis (manual)”.
