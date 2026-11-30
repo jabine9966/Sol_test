@@ -71,6 +71,9 @@ def run():
               "- Supertrend及DMI/ADX计算需与独立实现进一步核验，当前报告不作为交易执行依据。"]
     (OUT/"report.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"Generated {report['status']} report for {SYMBOL}; TFs={list(frames)}; warnings={len(report['warnings'])}")
+    return report
 
 if __name__ == "__main__":
-    run()
+    result = run()
+    if result["status"] != "ok":
+        raise SystemExit(2)

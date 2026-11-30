@@ -1,7 +1,7 @@
 name: SOLUSDT V2 analysis (scheduled + manual)
 on:
   schedule:
-    # Every 15 minutes, at :01, :16, :31, :46 UTC (same minute offsets in Beijing).
+    # Cron is UTC; minute offsets remain the same in Beijing (UTC+8).
     - cron: "1,16,31,46 * * * *"
   workflow_dispatch:
     inputs:
@@ -32,10 +32,13 @@ jobs:
       - name: Unit tests
         run: pytest -q
       - name: Fetch Binance market data and build report
+        id: market_analysis
+        continue-on-error: true
         env:
           SYMBOL: ${{ inputs.symbol || 'SOLUSDT' }}
         run: python src/main.py
       - name: Update report section in README
+        if: always()
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -52,6 +55,7 @@ jobs:
           readme.write_text(content, encoding="utf-8")
           PY
       - name: Commit updated README report
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -70,3 +74,6 @@ jobs:
           path: output/
           if-no-files-found: warn
           retention-days: 14
+      - name: Mark run failed if market data was unavailable
+        if: always() && steps.market_analysis.outcome == 'failure'
+        run: exit 1
