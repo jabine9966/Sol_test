@@ -1,0 +1,39 @@
+name: SOLUSDT V2 analysis (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: Futures symbol
+        required: true
+        default: SOLUSDT
+        type: string
+permissions:
+  contents: read
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install requirements
+        run: pip install -r requirements.txt
+      - name: Unit tests
+        run: pytest -q
+      - name: Fetch Binance market data and build report
+        env:
+          SYMBOL: ${{ inputs.symbol }}
+        run: python src/main.py
+      - name: Upload report and chart/data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sol-analysis-${{ github.run_number }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
