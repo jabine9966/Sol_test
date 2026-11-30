@@ -1,5 +1,8 @@
-name: SOLUSDT V2 analysis (manual)
+name: SOLUSDT V2 analysis (scheduled + manual)
 on:
+  schedule:
+    # Every 15 minutes, at :01, :16, :31, :46 UTC (same minute offsets in Beijing).
+    - cron: "1,16,31,46 * * * *"
   workflow_dispatch:
     inputs:
       symbol:
@@ -8,7 +11,10 @@ on:
         default: SOLUSDT
         type: string
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: sol-analysis-main
+  cancel-in-progress: false
 jobs:
   analysis:
     runs-on: ubuntu-latest
@@ -27,8 +33,35 @@ jobs:
         run: pytest -q
       - name: Fetch Binance market data and build report
         env:
-          SYMBOL: ${{ inputs.symbol }}
+          SYMBOL: ${{ inputs.symbol || 'SOLUSDT' }}
         run: python src/main.py
+      - name: Update report section in README
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          readme = Path("README.md")
+          report = Path("output/report.md").read_text(encoding="utf-8")
+          start = "<!-- LIVE_REPORT_START -->"
+          end = "<!-- LIVE_REPORT_END -->"
+          content = readme.read_text(encoding="utf-8")
+          if start not in content or end not in content:
+              raise SystemExit("README report markers are missing")
+          before, rest = content.split(start, 1)
+          _, after = rest.split(end, 1)
+          content = before + start + "\n\n" + report.rstrip() + "\n\n" + end + after
+          readme.write_text(content, encoding="utf-8")
+          PY
+      - name: Commit updated README report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README report is unchanged; no commit needed."
+          else
+            git commit -m "Update latest SOL analysis report in README"
+            git push
+          fi
       - name: Upload report and chart/data
         if: always()
         uses: actions/upload-artifact@v4
