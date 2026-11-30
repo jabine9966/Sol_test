@@ -56,7 +56,7 @@ def run():
               "", "## 当前版本边界", "- 本版本仅完成数据获取、初步指标、多周期摘要和图表。",
               "- 入场观察区、15分钟收盘确认、止盈止损和信号回测尚未实现。",
               "- Supertrend及DMI/ADX计算需与独立实现进一步核验，当前报告不作为交易执行依据。"]
-    (OUT/"report.md").write_text("\\n".join(lines), encoding="utf-8")
+    (OUT/"report.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"Generated report for {SYMBOL}; TFs={list(frames)}; warnings={len(report['warnings'])}")
 
 if __name__ == "__main__":
