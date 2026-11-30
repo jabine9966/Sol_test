@@ -6,27 +6,35 @@ import requests
 import pandas as pd
 import numpy as np
 
-BASE = "https://fapi.binance.com"
+BASES = ["https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com", "https://fapi3.binance.com"]
 TIMEFRAMES = ["4h", "2h", "1h", "30m", "15m"]
 
 class DataError(RuntimeError):
     pass
 
-def api_get(path: str, params: dict[str, Any] | None = None, attempts: int = 3):
-    last_error = None
-    for attempt in range(attempts):
-        try:
-            response = requests.get(BASE + path, params=params, timeout=20)
-            response.raise_for_status()
-            payload = response.json()
-            if isinstance(payload, dict) and payload.get("code", 0) < 0:
-                raise DataError(f"Binance error: {payload}")
-            return payload
-        except (requests.RequestException, ValueError, DataError) as exc:
-            last_error = exc
-            if attempt < attempts - 1:
-                time.sleep(1.5 * (attempt + 1))
-    raise DataError(f"{path} failed after retries: {last_error}")
+def api_get(path: str, params: dict[str, Any] | None = None, attempts: int = 2):
+    errors = []
+    for base in BASES:
+        for attempt in range(attempts):
+            try:
+                response = requests.get(base + path, params=params, timeout=(5, 10), headers={"User-Agent": "SOLUSDT-analysis/1.0"})
+                if response.status_code >= 400:
+                    detail = response.text[:300].replace("\n", " ")
+                    errors.append(f"{base}: HTTP {response.status_code} {detail}")
+                    if response.status_code in (403, 404, 451) or attempt == attempts - 1:
+                        break
+                    time.sleep(0.8)
+                    continue
+                payload = response.json()
+                if isinstance(payload, dict) and payload.get("code", 0) < 0:
+                    errors.append(f"{base}: Binance API error {payload}")
+                    break
+                return payload
+            except (requests.RequestException, ValueError) as exc:
+                errors.append(f"{base}: {type(exc).__name__}: {exc}")
+                if attempt < attempts - 1:
+                    time.sleep(0.8)
+    raise DataError(f"{path} failed across Binance hosts: " + " || ".join(errors))
 
 def fetch_klines(symbol="SOLUSDT", interval="15m", limit=500):
     raw = api_get("/fapi/v1/klines", {"symbol": symbol, "interval": interval, "limit": limit})
@@ -39,7 +47,6 @@ def fetch_klines(symbol="SOLUSDT", interval="15m", limit=500):
     df["open_time"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
     df["close_time"] = pd.to_datetime(df["close_time"], unit="ms", utc=True)
     df = df.dropna(subset=["open","high","low","close"]).sort_values("open_time").drop_duplicates("open_time")
-    # Keep only completed candles to avoid intrabar/look-ahead bias.
     return df[df.close_time < pd.Timestamp.now(tz="UTC")].reset_index(drop=True)
 
 def fetch_derivatives(symbol="SOLUSDT"):
@@ -54,7 +61,7 @@ def fetch_derivatives(symbol="SOLUSDT"):
     result = {}
     for key, (endpoint, params) in endpoints.items():
         try:
-            result[key] = api_get(endpoint, params)
+            result[key] = api_get(endpoint, params, attempts=1)
         except Exception as exc:
             result[key] = {"error": str(exc)}
     return result
