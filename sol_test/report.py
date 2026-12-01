@@ -94,14 +94,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     funding_rate = funding[0].get("fundingRate") if funding else None
     oi_value = (oi[0].get("oiCcy") or oi[0].get("oi")) if oi else None
     latest_price = ticker[0].get("last") if ticker else None
-    lines += ["", "### 市场简要判断", "",
-              f"- **综合倾向：{market_bias}**",
-              f"- **价格与持仓关系：** {derivative_summary}",
-              f"- **资金费率：** {funding_direction}；当前值 {float(funding_rate)*100:.4f}%" if funding_rate is not None else f"- **资金费率：** {funding_direction}；当前值暂不可用",
-              f"- **最新价格：** {latest_price if latest_price is not None else '暂不可用'}",
-              f"- **最新持仓量：** {oi_value if oi_value is not None else '暂不可用'}",
-              "- **数据说明：** 本次报告的衍生数据采集范围目前包括价格、持仓量与资金费率；主动买卖量、多空账户比及大户多空比待接入对应数据接口。", "",
-              "### 当前策略信号", ""]
+    lines += ["", "### 当前策略信号", ""]
 
     current_states = strategy_market_states or []
     if current_states:
@@ -111,10 +104,16 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         lines.append("")
     else:
         lines += ["当前没有已启用策略插件或策略信号。", ""]
-    lines += ["", "### 简要结论", "",
-              f"综合倾向为{market_bias}。{derivative_summary} {funding_direction}。", "",
-              "衍生品数据目前已展示价格、持仓量及资金费率变化；主动买卖量、多空账户比及大户多空比待接入采集接口。", "",
+    lines += ["", "### 市场简要结论", "",
+              f"- **综合倾向：** {market_bias}",
+              f"- **价格与持仓关系：** {derivative_summary}",
+              f"- **资金费率变化：** {funding_direction}",
+              f"- **当前价格：** {latest_price if latest_price is not None else '暂不可用'}",
+              f"- **当前资金费率：** {float(funding_rate)*100:.4f}%" if funding_rate is not None else "- **当前资金费率：** 暂不可用",
+              f"- **当前持仓量：** {oi_value if oi_value is not None else '暂不可用'}",
+              "- **数据覆盖说明：** 目前采集价格、持仓量和资金费率；主动买卖量、多空账户比、大户账户多空比及大户持仓多空比接口尚未接入。", "",
               "## 二、各策略信号与概率统计", "", "### 当前待审信号", ""]
+
 
     active = active_signals or []
     if active:
