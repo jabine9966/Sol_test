@@ -1,9 +1,9 @@
 """Conservative, centralized OKX public-market data collector.
 
 All strategy plugins must consume cached datasets and must not make API calls.
-Requests are serialized with a global spacing guard, endpoint-specific cooldowns,
-retry backoff, and a circuit-breaker cooldown. The collector uses public GET APIs
-only and sends no credentials or order-related requests.
+Requests are serialized through a persistent cross-process pacing guard, with
+endpoint-group cooldowns, retry backoff, and a circuit-breaker cooldown.
+Only public GET APIs are used; no credentials or order endpoints.
 """
 from __future__ import annotations
 import json
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 from .config import BASE_URL, INSTRUMENT_ID, TIMEFRAMES, COLLECTOR
 from .storage import read_cache, write_cache
+from .rate_guard import wait_and_reserve, open_circuit
 
 
 class CollectorError(RuntimeError):
@@ -38,22 +39,11 @@ class CollectorStats:
 class OKXCollector:
     def __init__(self) -> None:
         self.stats = CollectorStats()
-        self._last_request = 0.0
-        self._last_by_bucket: dict[str, float] = {}
         self._consecutive_errors = 0
-        self._circuit_open_until = 0.0
 
     def _wait_for_budget(self, bucket: str, min_interval: float) -> None:
-        now = time.monotonic()
-        if now < self._circuit_open_until:
-            raise CollectorError("Collector circuit breaker active; requests paused")
-        wait_global = max(0.0, COLLECTOR.global_min_interval_seconds - (now - self._last_request))
-        wait_bucket = max(0.0, min_interval - (now - self._last_by_bucket.get(bucket, 0.0)))
-        wait = max(wait_global, wait_bucket)
-        if wait > 0:
-            time.sleep(wait)
-        self._last_request = time.monotonic()
-        self._last_by_bucket[bucket] = self._last_request
+        # Persistent state and lock prevent separate processes from resetting pacing.
+        wait_and_reserve(bucket, COLLECTOR.global_min_interval_seconds, min_interval)
 
     def _request(self, path: str, params: dict[str, str], bucket: str, min_interval: float) -> list[dict[str, Any]]:
         query = urllib.parse.urlencode(params)
@@ -71,9 +61,8 @@ class OKXCollector:
                     self._consecutive_errors = 0
                     return payload.get("data", [])
                 if code == "50011":
-                    self._consecutive_errors += 1
-                    self.stats.last_error = f"OKX rate limit error 50011: {payload.get('msg', '')}"
-                    self._circuit_open_until = time.monotonic() + COLLECTOR.rate_limit_cooldown_seconds
+                    self.stats.last_error = f"OKX rate-limit code 50011: {payload.get('msg', '')}"
+                    open_circuit(COLLECTOR.rate_limit_cooldown_seconds)
                     raise RateLimitError(self.stats.last_error)
                 raise CollectorError(f"OKX API error {code}: {payload.get('msg', '')}")
             except RateLimitError:
@@ -81,7 +70,7 @@ class OKXCollector:
             except urllib.error.HTTPError as exc:
                 if exc.code == 429:
                     self.stats.last_error = "HTTP 429 rate limited"
-                    self._circuit_open_until = time.monotonic() + COLLECTOR.rate_limit_cooldown_seconds
+                    open_circuit(COLLECTOR.rate_limit_cooldown_seconds)
                     raise RateLimitError(self.stats.last_error) from exc
                 retryable = exc.code >= 500
                 message = f"HTTP {exc.code}: {exc.reason}"
@@ -95,7 +84,7 @@ class OKXCollector:
             self.stats.failures += 1
             self._consecutive_errors += 1
             if self._consecutive_errors >= COLLECTOR.circuit_breaker_error_threshold:
-                self._circuit_open_until = time.monotonic() + COLLECTOR.circuit_breaker_cooldown_seconds
+                open_circuit(COLLECTOR.circuit_breaker_cooldown_seconds)
                 raise CollectorError(f"Circuit breaker opened after repeated errors: {message}")
             if not retryable or attempt >= COLLECTOR.max_retries:
                 raise CollectorError(message)
@@ -117,6 +106,8 @@ class OKXCollector:
             "instId": INSTRUMENT_ID, "bar": timeframe, "limit": str(COLLECTOR.candle_limit)
         }, bucket="market-candles-ip", min_interval=COLLECTOR.candle_min_interval_seconds)
         normalized = self._normalize_candles(rows)
+        if not normalized:
+            raise CollectorError(f"No valid candles returned for {timeframe}")
         write_cache(key, normalized)
         return normalized
 
@@ -127,10 +118,13 @@ class OKXCollector:
         for r in rows:
             if len(r) < 9:
                 continue
-            out.append({"ts": int(r[0]), "open": float(r[1]), "high": float(r[2]),
-                       "low": float(r[3]), "close": float(r[4]), "volume": float(r[5]),
-                       "volume_quote": float(r[6]), "volume_base_quote": float(r[7]),
-                       "confirmed": str(r[8]) == "1"})
+            try:
+                out.append({"ts": int(r[0]), "open": float(r[1]), "high": float(r[2]),
+                           "low": float(r[3]), "close": float(r[4]), "volume": float(r[5]),
+                           "volume_quote": float(r[6]), "volume_base_quote": float(r[7]),
+                           "confirmed": str(r[8]) == "1"})
+            except (TypeError, ValueError):
+                continue
         return sorted(out, key=lambda x: x["ts"])
 
     def fetch_funding_rate(self, refresh: bool = False) -> list[dict[str, Any]]:
@@ -170,7 +164,7 @@ class OKXCollector:
         return data
 
     def collect_snapshot(self, refresh: bool = False) -> dict[str, Any]:
-        """Sequential, low-frequency fetch. A dataset failure is surfaced, not masked."""
+        """Sequential, low-frequency fetch; missing required data fails the run."""
         datasets: dict[str, Any] = {"candles": {}}
         for tf in TIMEFRAMES:
             datasets["candles"][tf] = self.fetch_candles(tf, refresh=refresh)
