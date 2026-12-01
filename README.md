@@ -13,7 +13,7 @@ Every run replaces the report below, including inline charts and accumulated sig
 <!-- LIVE_REPORT_START -->
 
 # SOLUSDT 七指标协同 V2.0 — OKX 自动报告
-北京时间：2026-12-01 10:35:58
+北京时间：2026-12-01 10:35:02
 数据源：OKX 永续（SOLUSDT）
 状态：成功
 

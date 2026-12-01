@@ -1,4 +1,5 @@
 name: SOLUSDT V2 analysis (scheduled + manual)
+# Manual test execution trigger (push-based)
 on:
   push:
     branches: [main]
