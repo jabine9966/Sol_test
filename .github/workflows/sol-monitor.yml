@@ -47,6 +47,10 @@ jobs:
           for file in data/signals/signal_ledger.json data/signals/signal_events.jsonl data/signals/statistics.json; do
             if [ -f "$file" ]; then git add -f "$file"; fi
           done
+          # Persist the rate-guard cooldown state between ephemeral runners.
+          if [ -f data/tmp/request_guard_state.json ]; then
+            git add -f data/tmp/request_guard_state.json
+          fi
           # Keep only the rolling 24-hour derivatives sample used for window comparisons.
           if [ -f data/tmp/derivatives_history.jsonl ]; then
             git add -f data/tmp/derivatives_history.jsonl
