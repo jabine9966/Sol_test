@@ -47,6 +47,7 @@ class MonitorTests(unittest.TestCase):
     def test_custom_entry_monitor(self):
         ledger = FakeLedger()
         ledger.records["custom"] = {
+            "strategy_id":"strategy_custom",
             "status":SignalStatus.WAITING_ENTRY.value, "signal_role":"ENTRY",
             "signal_timestamp_ms":0, "entry_deadline_ms":3600000,
             "entry_rule":{"type":"custom","trigger_price":100},
@@ -57,8 +58,9 @@ class MonitorTests(unittest.TestCase):
         result = SignalMonitor(ledger).process(
             [{"ts":0,"open":101,"high":102,"low":99,"close":101,"confirmed":True}],
             entry_evaluators={"strategy_custom":evaluator})
-        # The record's strategy ID must match the evaluator registry key.
-        self.assertEqual(result["data_unavailable"],1)
+        self.assertEqual(result["entry_triggered"],1)
+        self.assertEqual(result["data_unavailable"],0)
+        self.assertEqual(ledger.records["custom"]["status"],SignalStatus.IN_POSITION.value)
 
     def test_standalone_tp_signal_hit(self):
         ledger = FakeLedger()
