@@ -1,4 +1,4 @@
-"""Statistics from the signal ledger; statistics are rebuildable from records."""
+"""Rebuildable statistics derived from the signal ledger."""
 from __future__ import annotations
 from collections import defaultdict
 from typing import Any
@@ -17,13 +17,11 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
                record.get("timeframe", "unknown"), record.get("signal_role", "ENTRY"),
                record.get("direction", "unknown"))
         groups[key].append(record)
-    # Include newly loaded strategies even before their first signal, per direction.
+    # Include enabled strategy/direction rows even before sample collection.
     for plugin in plugins or []:
         meta = plugin.metadata
-        for role in ("ENTRY",):
-            for direction in meta.directions:
-                key = (meta.strategy_id, meta.version, meta.timeframe, role, direction)
-                groups.setdefault(key, [])
+        for direction in meta.directions:
+            groups.setdefault((meta.strategy_id, meta.version, meta.timeframe, "ENTRY", direction), [])
     result: list[dict[str, Any]] = []
     for key, items in sorted(groups.items()):
         strategy_id, version, timeframe, role, direction = key
@@ -37,18 +35,19 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
         pending = sum(item.get("status") not in TERMINAL for item in items)
         triggered = sum(item.get("entry_timestamp_ms") is not None for item in items)
         resolved = tp + sl
+        denominator = total - ambiguous - unavailable
         result.append({
             "strategy_id": strategy_id, "version": version, "timeframe": timeframe,
             "role": role, "direction": direction, "signals": total,
-            "entry_triggered": triggered, "entry_trigger_rate": triggered / total if total else None,
+            "entry_triggered": triggered, "entry_trigger_rate": triggered / denominator if denominator else None,
             "tp": tp, "sl": sl, "entry_expired": entry_expired,
             "outcome_expired": outcome_expired, "expired": entry_expired + outcome_expired,
             "ambiguous": ambiguous, "data_unavailable": unavailable, "pending": pending,
-            "tp_probability": tp / total if total else None,
-            "sl_probability": sl / total if total else None,
-            "expired_probability": (entry_expired + outcome_expired) / total if total else None,
-            "win_rate": tp / resolved if resolved else None,
-            "resolved": resolved,
+            "tp_probability": tp / denominator if denominator else None,
+            "sl_probability": sl / denominator if denominator else None,
+            "expired_probability": (entry_expired + outcome_expired) / denominator if denominator else None,
+            "win_rate": tp / resolved if resolved and role == "ENTRY" else None,
+            "resolved": resolved, "valid_sample_denominator": denominator,
         })
     return result
 
