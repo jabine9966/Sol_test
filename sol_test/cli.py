@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from .collector import OKXCollector
 from .config import TIMEFRAMES, TEMP_DATA_DIR
 from .history import append_derivatives_sample, summarize_derivative_windows
+from .derivative_windows import build_derivative_windows
 from .indicators import timeframe_summary
 from .indicator_engine import build_indicator_snapshot
 from .quality import validate_snapshot
@@ -29,7 +30,11 @@ def run(refresh: bool = False) -> int:
         indicator_series = {tf: build_indicator_snapshot(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
         summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, []), indicator_series[tf]) for tf in TIMEFRAMES}
         derivative_history = append_derivatives_sample(snapshot)
-        derivative_windows = summarize_derivative_windows(derivative_history)
+        derivative_windows = build_derivative_windows(snapshot)
+        legacy_windows = summarize_derivative_windows(derivative_history)
+        for tf, row in derivative_windows.items():
+            if tf in legacy_windows and legacy_windows[tf].get('funding_rate_change_abs') is not None:
+                row['funding_rate_change_abs'] = legacy_windows[tf]['funding_rate_change_abs']
 
         # Load monitor callbacks first, then review old signals before scanning new ones.
         plugins = PluginManager()
