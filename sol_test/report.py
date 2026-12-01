@@ -10,6 +10,9 @@ TREND_LABEL = {"bullish": "偏多", "bearish": "偏空", "neutral": "震荡", "i
 RSI_LABEL = {"positive": "偏强", "negative": "偏弱", "neutral": "中性", "overbought": "偏热", "oversold": "偏冷", "unavailable": "数据不足"}
 MACD_LABEL = {"positive": "动能偏正", "negative": "动能偏负", "neutral": "动能中性", "unavailable": "数据不足"}
 BB_LABEL = {"above_upper": "突破上轨", "below_lower": "跌破下轨", "upper_half": "中轨上方", "lower_half": "中轨下方", "unavailable": "数据不足"}
+EMA_LABEL = {"bullish": "偏多排列", "bearish": "偏空排列", "mixed": "交错", "unavailable": "数据不足"}
+ST_LABEL = {"bullish": "偏多", "bearish": "偏空", "unavailable": "数据不足"}
+DMI_LABEL = {"bullish": "多方占优", "bearish": "空方占优", "neutral": "均衡", "bullish_strong": "多方强势", "bearish_strong": "空方强势", "unavailable": "数据不足"}
 
 def _label(mapping: dict[str, str], value: str) -> str:
     return mapping.get(value, "数据不足")
@@ -41,13 +44,13 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
              "## 一、当前市场综述", "", f"**市场总体状态：{overall}**", "",
              "### 多周期行情状态", "",
-             "| 周期 | 结构方向 | RSI状态 | MACD动能 | 布林位置 | 收盘变化 |",
-             "|---|---|---|---|---|---:|"]
+             "| 周期 | 结构方向 | EMA排列 | RSI状态 | MACD动能 | Supertrend | DMI方向 | 布林位置 | 收盘变化 |",
+             "|---|---|---|---|---|---|---|---|---:|"]
     for tf in TIMEFRAMES:
         s = summaries.get(tf, {})
         ch = s.get("change_pct")
         change = f"{ch:+.2f}%" if isinstance(ch, (int, float)) else "—"
-        lines.append(f"| {tf} | {_label(TREND_LABEL,s.get('trend','insufficient_data'))} | {_label(RSI_LABEL,s.get('rsi_state','unavailable'))} | {_label(MACD_LABEL,s.get('macd_state','unavailable'))} | {_label(BB_LABEL,s.get('bb_position','unavailable'))} | {change} |")
+        lines.append(f"| {tf} | {_label(TREND_LABEL,s.get('trend','insufficient_data'))} | {_label(EMA_LABEL,s.get('ema_state','unavailable'))} | {_label(RSI_LABEL,s.get('rsi_state','unavailable'))} | {_label(MACD_LABEL,s.get('macd_state','unavailable'))} | {_label(ST_LABEL,s.get('supertrend_state','unavailable'))} | {_label(DMI_LABEL,s.get('dmi_state','unavailable'))} | {_label(BB_LABEL,s.get('bb_position','unavailable'))} | {change} |")
     lines += ["", "### 当前策略信号", ""]
     current_states = strategy_market_states or []
     if current_states:
