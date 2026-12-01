@@ -82,6 +82,50 @@ def _write_open_interest_chart(windows: dict[str, dict[str, Any]]) -> None:
     OPEN_INTEREST_CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
     OPEN_INTEREST_CHART_PATH.write_text("\n".join(parts), encoding="utf-8")
 
+def _write_taker_net_chart(windows: dict[str, dict[str, Any]]) -> None:
+    """Write an SVG comparison of net taker buy/sell volume in USDT."""
+    labels = ("5m", "15m", "30m", "1H", "2H")
+    values = [windows.get(tf, {}).get("taker_net_volume") for tf in labels]
+    numeric = [float(v) for v in values if isinstance(v, (int, float))]
+    max_abs = max([abs(v) for v in numeric] + [1.0])
+    width, height = 900, 360
+    left, right, top, bottom = 115, 840, 52, 310
+    zero_x = (left + right) / 2
+    half_w = (right - left) / 2
+    scale = half_w / max_abs
+    rows_y = [90, 138, 186, 234, 282]
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        '<text x="450" y="28" font-size="21" font-family="Arial,sans-serif" text-anchor="middle" fill="#222">主动买卖净量变化对比 (USDT)</text>',
+    ]
+    for fraction in (-1, -0.5, 0, 0.5, 1):
+        x = zero_x + half_w * fraction
+        tick = max_abs * fraction
+        tick_label = f"{tick / 1e6:+.2f}M" if max_abs >= 1e6 else f"{tick / 1e3:+.0f}K"
+        parts.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="#e6e6e6"/>')
+        parts.append(f'<text x="{x:.1f}" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">{tick_label}</text>')
+    parts.append(f'<line x1="{zero_x:.1f}" y1="{top}" x2="{zero_x:.1f}" y2="{bottom}" stroke="#777" stroke-width="1.5"/>')
+    for tf, value, y in zip(labels, values, rows_y):
+        parts.append(f'<text x="72" y="{y+5}" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">{tf}</text>')
+        if isinstance(value, (int, float)):
+            v = float(value)
+            x_end = zero_x + v * scale
+            x = min(zero_x, x_end)
+            bar_width = abs(x_end - zero_x)
+            color = "#2e9b63" if v >= 0 else "#d84b4b"
+            parts.append(f'<rect x="{x:.1f}" y="{y-12}" width="{max(bar_width,1):.1f}" height="24" rx="3" fill="{color}"/>')
+            value_label = f"{v / 1e6:+.2f}M" if abs(v) >= 1e6 else f"{v / 1e3:+.1f}K"
+            text_x = x_end + (8 if v >= 0 else -8)
+            anchor = "start" if v >= 0 else "end"
+            parts.append(f'<text x="{text_x:.1f}" y="{y+5}" font-size="14" font-family="Arial,sans-serif" text-anchor="{anchor}" fill="#222">{value_label}</text>')
+        else:
+            parts.append(f'<text x="{zero_x:.1f}" y="{y+5}" font-size="14" font-family="Arial,sans-serif" text-anchor="middle" fill="#777">数据不足</text>')
+    parts.append('<text x="450" y="342" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#555">正值 = 主动买入占优；负值 = 主动卖出占优</text>')
+    parts.append("</svg>")
+    TAKER_NET_CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
+    TAKER_NET_CHART_PATH.write_text("\n".join(parts), encoding="utf-8")
+
 def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
                  run_status: dict[str, Any] | None = None,
