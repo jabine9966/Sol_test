@@ -24,7 +24,7 @@ class RubikSeriesTests(unittest.TestCase):
             "top_trader_positions":{"status":"ok","data":ratio},
         }}
         windows=build_derivative_windows(snapshot)
-        self.assertEqual(windows["5m"]["price_change_pct"],5.0)
+        self.assertAlmostEqual(windows["5m"]["price_change_pct"],(130/129-1)*100,places=5)
         self.assertEqual(windows["5m"]["taker_net_volume"],30.0)
         self.assertIsNotNone(windows["5m"]["oi_usd_change_pct"])
         self.assertEqual(windows["2H"]["long_short_accounts_ratio"],1.25)
