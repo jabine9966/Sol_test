@@ -33,7 +33,8 @@ def _pct(value: float | None) -> str:
 def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
                  run_status: dict[str, Any] | None = None,
-                 derivatives_windows: dict[str, dict[str, Any]] | None = None) -> str:
+                 derivatives_windows: dict[str, dict[str, Any]] | None = None,
+                 strategy_market_states: list[dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
     trends = [summaries.get(tf, {}).get("trend", "insufficient_data") for tf in TIMEFRAMES]
     overall = _overall_state(trends)
@@ -47,7 +48,16 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         ch = s.get("change_pct")
         change = f"{ch:+.2f}%" if isinstance(ch, (int, float)) else "—"
         lines.append(f"| {tf} | {_label(TREND_LABEL,s.get('trend','insufficient_data'))} | {_label(RSI_LABEL,s.get('rsi_state','unavailable'))} | {_label(MACD_LABEL,s.get('macd_state','unavailable'))} | {_label(BB_LABEL,s.get('bb_position','unavailable'))} | {change} |")
-    lines += ["", "### 衍生数据及变化", "",
+    lines += ["", "### 当前策略信号", ""]
+    current_states = strategy_market_states or []
+    if current_states:
+        lines += ["| 策略 | 周期 | 当前方向/状态 |", "|---|---|---|"]
+        for state in current_states:
+            lines.append(f"| {state.get('name','—')} | {state.get('timeframe','—')} | {state.get('direction_state','暂无信号')} |")
+        lines.append("")
+    else:
+        lines += ["当前没有已启用策略插件或策略信号。", ""]
+    lines += ["### 衍生数据及变化", "",
               "| 时间窗口 | 价格变化 | 持仓量变化 | 资金费率变化 |", "|---|---:|---:|---:|"]
     windows = derivatives_windows or {}
     for tf in TIMEFRAMES:
@@ -76,7 +86,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         price_text = f"最新价格：{ticker[0]['last']}"
     lines += ["", f"- {price_text}", f"- {funding_text}", f"- {oi_text}", "",
               "### 简要结论", "",
-              f"多周期结构总体{overall}；各周期RSI、MACD及布林位置用于辅助识别动能与偏离。衍生数据变化样本不足的窗口已标记，不做推断。", "",
+              f"多周期结构总体{overall}；当前策略信号方向已独立列示。衍生数据变化样本不足的窗口已标记，不做推断。", "",
               "## 二、各策略信号与概率统计", ""]
     stats = strategy_stats or []
     if not stats:
@@ -85,7 +95,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         lines += ["| 策略 | 版本 | 周期 | 信号角色 | 方向 | 样本 | 入场触发 | 触发率 | TP | SL | 入场失效 | TP/SL失效 | TP概率 | SL概率 | 失效概率 | 胜率 | 歧义 | 数据不可用 | 待审 |",
                   "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for st in stats:
-            lines.append(f"| {st.get('strategy_id','—')} | {st.get('version','—')} | {st.get('timeframe','—')} | {st.get('role','ENTRY')} | {st.get('direction','—')} | {st.get('signals',0)} | {st.get('entry_triggered',0)} | {_pct(st.get('entry_trigger_rate')) if st.get('role') == 'ENTRY' else '—'} | {st.get('tp',0)} | {st.get('sl',0)} | {st.get('entry_expired',0)} | {st.get('outcome_expired',0)} | {_pct(st.get('tp_probability'))} | {_pct(st.get('sl_probability'))} | {_pct(st.get('expired_probability'))} | {_pct(st.get('win_rate'))} | {st.get('ambiguous',0)} | {st.get('data_unavailable',0)} | {st.get('pending',0)} |")
+            lines.append(f"| {st.get('name',st.get('strategy_id','—'))} | {st.get('version','—')} | {st.get('timeframe','—')} | {st.get('role','ENTRY')} | {st.get('direction','—')} | {st.get('signals',0)} | {st.get('entry_triggered',0)} | {_pct(st.get('entry_trigger_rate')) if st.get('role') == 'ENTRY' else '—'} | {st.get('tp',0)} | {st.get('sl',0)} | {st.get('entry_expired',0)} | {st.get('outcome_expired',0)} | {_pct(st.get('tp_probability'))} | {_pct(st.get('sl_probability'))} | {_pct(st.get('expired_probability'))} | {_pct(st.get('win_rate'))} | {st.get('ambiguous',0)} | {st.get('data_unavailable',0)} | {st.get('pending',0)} |")
         lines.append("")
     if run_status:
         state = "正常" if run_status.get("ok") else "存在异常"
