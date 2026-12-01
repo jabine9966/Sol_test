@@ -36,7 +36,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796140800000
+    "last_monitor_ts": 1796141700000
   },
   "rsi_trend_15m-1796137200000-LONG-5b4ece4001": {
     "signal_id": "rsi_trend_15m-1796137200000-LONG-5b4ece4001",
@@ -75,7 +75,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796140800000
+    "last_monitor_ts": 1796141700000
   },
   "rsi_trend_30m-1796137200000-LONG-f8527e7d5c": {
     "signal_id": "rsi_trend_30m-1796137200000-LONG-f8527e7d5c",
@@ -114,7 +114,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796140800000
+    "last_monitor_ts": 1796141700000
   },
   "rsi_trend_15m-1796138100000-SHORT-5231fffbd2": {
     "signal_id": "rsi_trend_15m-1796138100000-SHORT-5231fffbd2",
@@ -153,7 +153,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796140800000
+    "last_monitor_ts": 1796141700000
   },
   "rsi_trend_15m-1796140800000-LONG-62d5acafad": {
     "signal_id": "rsi_trend_15m-1796140800000-LONG-62d5acafad",
@@ -173,7 +173,7 @@
     "entry_deadline_ms": 1796144400000,
     "take_profit": 74.31622,
     "stop_loss": 71.599125,
-    "evaluation_deadline_ms": null,
+    "evaluation_deadline_ms": 1796155500000,
     "snapshot": {
       "rsi_period": 14,
       "rsi_previous": 47.92787818091401,
@@ -186,6 +186,45 @@
     },
     "dedupe_key": "rsi_trend_15m|1.0.0|15m|ENTRY|RSI-L50|LONG|RSI-L50:1796140800000",
     "dedupe_until_ms": 1796144400000,
+    "status": "IN_POSITION",
+    "entry_timestamp_ms": 1796141100000,
+    "entry_price": 73.435,
+    "outcome_timestamp_ms": null,
+    "outcome_price": null,
+    "outcome": null,
+    "last_monitor_ts": 1796141700000
+  },
+  "rsi_trend_15m-1796141700000-SHORT-a025e435d2": {
+    "signal_id": "rsi_trend_15m-1796141700000-SHORT-a025e435d2",
+    "strategy_id": "rsi_trend_15m",
+    "strategy_version": "1.0.0",
+    "timeframe": "15m",
+    "direction": "SHORT",
+    "signal_type": "RSI-S50",
+    "signal_role": "ENTRY",
+    "signal_timestamp_ms": 1796141700000,
+    "signal_price": 73.405,
+    "entry_rule": {
+      "type": "price_touch",
+      "trigger_price": 73.405,
+      "benchmark_method": "trigger_candle_high_low_midpoint"
+    },
+    "entry_deadline_ms": 1796145300000,
+    "take_profit": 72.52414,
+    "stop_loss": 75.24012499999999,
+    "evaluation_deadline_ms": null,
+    "snapshot": {
+      "rsi_period": 14,
+      "rsi_previous": 51.510850037241724,
+      "rsi_current": 48.548227108524046,
+      "cross_level": 50.0,
+      "trigger_candle_ts": 1796140800000,
+      "trigger_candle_high": 73.59,
+      "trigger_candle_low": 73.22,
+      "benchmark_price": 73.405
+    },
+    "dedupe_key": "rsi_trend_15m|1.0.0|15m|ENTRY|RSI-S50|SHORT|RSI-S50:1796141700000",
+    "dedupe_until_ms": 1796145300000,
     "status": "WAITING_ENTRY",
     "entry_timestamp_ms": null,
     "entry_price": null,
