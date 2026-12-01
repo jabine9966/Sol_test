@@ -1,0 +1,16 @@
+# Runtime and temporary market data
+data/
+*.log
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Local editor files
+.vscode/
+.idea/
+.DS_Store
