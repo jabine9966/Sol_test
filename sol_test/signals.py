@@ -103,7 +103,7 @@ class SignalLedger:
             if raw_trigger is None:
                 raw_trigger = signal_price if role == "ENTRY" else (tp_price if role == "TP" else sl_price)
             trigger_price = float(raw_trigger)
-            entry_rule.setdefault("trigger_price", trigger_price)
+            entry_rule["trigger_price"] = trigger_price
             if min(signal_price, tp_price, sl_price, trigger_price) <= 0:
                 return False, "non_positive_price"
             if role == "ENTRY":
