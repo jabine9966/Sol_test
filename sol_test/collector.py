@@ -133,7 +133,7 @@ class OKXCollector:
             try:
                 out.append({"ts": int(r[0]), "open": float(r[1]), "high": float(r[2]),
                             "low": float(r[3]), "close": float(r[4]), "volume": float(r[5]),
-                            "volume_quote": float(r[6]), "volume_base_quote": float(r[7]),
+                            "volume_ccy": float(r[6]), "volume_quote": float(r[7]),
                             "confirmed": str(r[8]) == "1"})
             except (TypeError, ValueError):
                 continue
