@@ -1,5 +1,7 @@
 name: SOLUSDT V2 analysis (scheduled + manual)
 on:
+  push:
+    branches: [main]
   schedule:
     # Cron is UTC; minute offsets remain the same in Beijing (UTC+8).
     - cron: "1,16,31,46 * * * *"
