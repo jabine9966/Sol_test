@@ -3,7 +3,7 @@ from sol_test.derivative_windows import _series, build_derivative_windows
 
 class RubikSeriesTests(unittest.TestCase):
     def test_normalizes_rubik_array_rows(self):
-        ds={"status":"ok","data":[["1000","2.1","1.8"]]}
+        ds={"status":"ok","data":[["1000","1.8"]]}
         rows=_series(ds,"long_short_accounts")
         self.assertEqual(rows[0]["ratio"],"1.8")
 
