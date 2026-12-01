@@ -60,7 +60,7 @@ def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]
     closed=[c for c in candle5 if c.get("confirmed")]
     if not closed: return {tf:{"status":"insufficient_history"} for tf in WINDOWS_MS}
     latest=closed[-1]
-    now=int(latest["ts"])+300_000
+    now=int(latest["ts"])
     windows={}
     for tf,duration in WINDOWS_MS.items():
         ref=_nearest([{"ts":c["ts"],"close":c["close"]} for c in closed[:-1]],now-duration,TOLERANCE_MS[tf])
