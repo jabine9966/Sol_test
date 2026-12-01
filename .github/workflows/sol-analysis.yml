@@ -31,7 +31,7 @@ jobs:
         run: pip install -r requirements.txt
       - name: Unit tests
         run: pytest -q
-      - name: Fetch Binance market data and build report
+      - name: Fetch OKX market data and build report
         id: market_analysis
         continue-on-error: true
         env:
