@@ -36,7 +36,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
   },
   "rsi_trend_15m-1796137200000-LONG-5b4ece4001": {
     "signal_id": "rsi_trend_15m-1796137200000-LONG-5b4ece4001",
@@ -75,7 +75,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
   },
   "rsi_trend_30m-1796137200000-LONG-f8527e7d5c": {
     "signal_id": "rsi_trend_30m-1796137200000-LONG-f8527e7d5c",
@@ -114,7 +114,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
   },
   "rsi_trend_15m-1796138100000-SHORT-5231fffbd2": {
     "signal_id": "rsi_trend_15m-1796138100000-SHORT-5231fffbd2",
@@ -153,7 +153,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
   },
   "rsi_trend_15m-1796140800000-LONG-62d5acafad": {
     "signal_id": "rsi_trend_15m-1796140800000-LONG-62d5acafad",
@@ -192,7 +192,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
   },
   "rsi_trend_15m-1796141700000-SHORT-a025e435d2": {
     "signal_id": "rsi_trend_15m-1796141700000-SHORT-a025e435d2",
@@ -231,6 +231,84 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796145900000
+    "last_monitor_ts": 1796147700000
+  },
+  "rsi_trend_15m-1796148000000-SHORT-180a6da65a": {
+    "signal_id": "rsi_trend_15m-1796148000000-SHORT-180a6da65a",
+    "strategy_id": "rsi_trend_15m",
+    "strategy_version": "1.0.0",
+    "timeframe": "15m",
+    "direction": "SHORT",
+    "signal_type": "RSI-S50",
+    "signal_role": "ENTRY",
+    "signal_timestamp_ms": 1796148000000,
+    "signal_price": 73.18,
+    "entry_rule": {
+      "type": "price_touch",
+      "trigger_price": 73.18,
+      "benchmark_method": "trigger_candle_high_low_midpoint"
+    },
+    "entry_deadline_ms": 1796151600000,
+    "take_profit": 72.30184000000001,
+    "stop_loss": 75.0095,
+    "evaluation_deadline_ms": null,
+    "snapshot": {
+      "rsi_period": 14,
+      "rsi_previous": 51.822090263088846,
+      "rsi_current": 43.594172942173984,
+      "cross_level": 50.0,
+      "trigger_candle_ts": 1796147100000,
+      "trigger_candle_high": 73.39,
+      "trigger_candle_low": 72.97,
+      "benchmark_price": 73.18
+    },
+    "dedupe_key": "rsi_trend_15m|1.0.0|15m|ENTRY|RSI-S50|SHORT|RSI-S50:1796148000000",
+    "dedupe_until_ms": 1796151600000,
+    "status": "WAITING_ENTRY",
+    "entry_timestamp_ms": null,
+    "entry_price": null,
+    "outcome_timestamp_ms": null,
+    "outcome_price": null,
+    "outcome": null,
+    "last_monitor_ts": null
+  },
+  "rsi_trend_30m-1796148000000-SHORT-1d5e5b323d": {
+    "signal_id": "rsi_trend_30m-1796148000000-SHORT-1d5e5b323d",
+    "strategy_id": "rsi_trend_30m",
+    "strategy_version": "1.0.0",
+    "timeframe": "30m",
+    "direction": "SHORT",
+    "signal_type": "RSI-S50",
+    "signal_role": "ENTRY",
+    "signal_timestamp_ms": 1796148000000,
+    "signal_price": 73.215,
+    "entry_rule": {
+      "type": "price_touch",
+      "trigger_price": 73.215,
+      "benchmark_method": "trigger_candle_high_low_midpoint"
+    },
+    "entry_deadline_ms": 1796151600000,
+    "take_profit": 72.33642,
+    "stop_loss": 75.04537499999999,
+    "evaluation_deadline_ms": null,
+    "snapshot": {
+      "rsi_period": 14,
+      "rsi_previous": 50.484770650746206,
+      "rsi_current": 47.66151814558487,
+      "cross_level": 50.0,
+      "trigger_candle_ts": 1796146200000,
+      "trigger_candle_high": 73.46,
+      "trigger_candle_low": 72.97,
+      "benchmark_price": 73.215
+    },
+    "dedupe_key": "rsi_trend_30m|1.0.0|30m|ENTRY|RSI-S50|SHORT|RSI-S50:1796148000000",
+    "dedupe_until_ms": 1796151600000,
+    "status": "WAITING_ENTRY",
+    "entry_timestamp_ms": null,
+    "entry_price": null,
+    "outcome_timestamp_ms": null,
+    "outcome_price": null,
+    "outcome": null,
+    "last_monitor_ts": null
   }
 }
