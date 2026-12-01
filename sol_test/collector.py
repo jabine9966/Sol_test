@@ -225,6 +225,42 @@ class OKXCollector:
         write_cache(key, data)
         return data
 
+
+    def fetch_rubik_series(self, name: str, path: str, params: dict[str, str], refresh: bool = False) -> dict[str, Any]:
+        """Fetch public OKX Rubik historical series; failures are isolated per dataset."""
+        key = f"rubik_{name}_{INSTRUMENT_ID}"
+        if not refresh:
+            cached = read_cache(key, max_age_seconds=300)
+            if cached is not None:
+                self.stats.cache_hits += 1
+                return {"status": "ok", "data": cached, "source": path, "cached": True}
+        try:
+            data = self._request(path, params, bucket="rubik-statistics-ip", min_interval=2.0)
+            write_cache(key, data)
+            return {"status": "ok", "data": data, "source": path, "cached": False}
+        except Exception as exc:
+            self.stats.failures += 1
+            return {"status": "unavailable", "data": [], "source": path,
+                    "error": f"{type(exc).__name__}: {exc}"}
+
+    def collect_rubik_snapshot(self, refresh: bool = False) -> dict[str, Any]:
+        """Collect historical derivatives series through public Rubik endpoints."""
+        ccy = INSTRUMENT_ID.split("-")[0]
+        common = {"period": "5m"}
+        datasets = {
+            "taker_volume": self.fetch_rubik_series("taker_volume", "/api/v5/rubik/stat/taker-volume-contract",
+                {"instId": INSTRUMENT_ID, **common}, refresh),
+            "long_short_accounts": self.fetch_rubik_series("long_short_accounts", "/api/v5/rubik/stat/contracts/long-short-account-ratio",
+                {"ccy": ccy, **common}, refresh),
+            "top_trader_accounts": self.fetch_rubik_series("top_trader_accounts", "/api/v5/rubik/stat/contracts/long-short-account-ratio-contract-top-trader",
+                {"instId": INSTRUMENT_ID, **common}, refresh),
+            "top_trader_positions": self.fetch_rubik_series("top_trader_positions", "/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader",
+                {"instId": INSTRUMENT_ID, **common}, refresh),
+            "open_interest_history": self.fetch_rubik_series("open_interest_history", "/api/v5/rubik/stat/contracts/open-interest-history",
+                {"ccy": ccy, **common}, refresh),
+        }
+        return datasets
+
     def collect_snapshot(self, refresh: bool = False) -> dict[str, Any]:
         """5m monitoring candles first, followed by strategy/context bars."""
         datasets: dict[str, Any] = {"candles": {}}
@@ -233,4 +269,5 @@ class OKXCollector:
         datasets["funding_rate"] = self.fetch_funding_rate(refresh=refresh)
         datasets["open_interest"] = self.fetch_open_interest(refresh=refresh)
         datasets["ticker"] = self.fetch_ticker(refresh=refresh)
+        datasets["rubik"] = self.collect_rubik_snapshot(refresh=refresh)
         return datasets
