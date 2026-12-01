@@ -1,1 +1,4 @@
 {"event": "SIGNAL_REGISTERED", "signal_id": "rsi_trend_30m-1796135400000-SHORT-41b263a004", "timestamp_ms": 1796136189677, "status": "WAITING_ENTRY", "strategy_id": "rsi_trend_30m", "direction": "SHORT", "signal_role": "ENTRY"}
+{"event": "ENTRY_TRIGGERED", "signal_id": "rsi_trend_30m-1796135400000-SHORT-41b263a004", "timestamp_ms": 1796135700000, "entry_price": 73.03999999999999}
+{"event": "SIGNAL_REGISTERED", "signal_id": "rsi_trend_15m-1796137200000-LONG-5b4ece4001", "timestamp_ms": 1796137459712, "status": "WAITING_ENTRY", "strategy_id": "rsi_trend_15m", "direction": "LONG", "signal_role": "ENTRY"}
+{"event": "SIGNAL_REGISTERED", "signal_id": "rsi_trend_30m-1796137200000-LONG-f8527e7d5c", "timestamp_ms": 1796137459713, "status": "WAITING_ENTRY", "strategy_id": "rsi_trend_30m", "direction": "LONG", "signal_role": "ENTRY"}
