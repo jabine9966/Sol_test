@@ -33,5 +33,5 @@ class CollectorSettings:
     circuit_breaker_cooldown_seconds: float = 120.0
     cache_ttl_seconds: int = 60
     temp_file_ttl_hours: int = 24
-    candle_limit: int = 100
+    candle_limit: int = 200
 COLLECTOR = CollectorSettings()
