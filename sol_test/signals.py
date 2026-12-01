@@ -107,7 +107,7 @@ class SignalLedger:
             if min(signal_price, tp_price, sl_price, trigger_price) <= 0:
                 return False, "non_positive_price"
             if role == "ENTRY":
-                if rule_type not in {"price_touch", "close_above", "close_below"}:
+                if rule_type not in {"price_touch", "close_above", "close_below", "custom"}:
                     return False, "unsupported_entry_rule"
                 if signal.direction.upper() == "LONG" and not (tp_price > trigger_price > sl_price):
                     return False, "invalid_long_tp_sl"
