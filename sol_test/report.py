@@ -111,55 +111,11 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         lines.append("")
     else:
         lines += ["当前没有已启用策略插件或策略信号。", ""]
-    lines += ["### 衍生数据及变化", "",
-              "| 时间窗口 | 价格变化 | 持仓量变化 | 资金费率变化 |", "|---|---:|---:|---:|"]
-    windows = derivatives_windows or {}
-    for tf in TIMEFRAMES:
-        row = windows.get(tf, {})
-        if row.get("status") != "ok":
-            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 |")
-            continue
-        price_change = row.get("price_change_pct")
-        oi_change = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
-        funding_change = row.get("funding_rate_change_abs")
-        price_text = f"{price_change:+.2f}%" if price_change is not None else "—"
-        oi_text = f"{oi_change:+.2f}%" if oi_change is not None else "—"
-        funding_text = f"{funding_change*10000:+.2f} bps" if funding_change is not None else "—"
-        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_text} |")
-    usable_windows = [row for row in windows.values() if row.get("status") == "ok"]
-    joint = []
-    for row in usable_windows:
-        price_delta = row.get("price_change_pct")
-        oi_delta = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
-        if price_delta is not None and oi_delta is not None:
-            joint.append((price_delta, oi_delta))
-    if not joint:
-        derivative_summary = "衍生数据历史采样尚不足以形成价格与持仓量的多窗口变化结论。"
-    else:
-        price_up = sum(p > 0 for p, _ in joint)
-        price_down = sum(p < 0 for p, _ in joint)
-        oi_up = sum(o > 0 for _, o in joint)
-        oi_down = sum(o < 0 for _, o in joint)
-        both_up = sum(p > 0 and o > 0 for p, o in joint)
-        both_down = sum(p < 0 and o < 0 for p, o in joint)
-        derivative_summary = (f"在可用的{len(joint)}个窗口中，价格上涨/下跌分别{price_up}/{price_down}个，"
-                             f"持仓量增加/减少分别{oi_up}/{oi_down}个；价格与持仓量同步上升{both_up}个窗口、同步下降{both_down}个窗口。")
-    funding = derivatives.get("funding_rate", [])
-    oi = derivatives.get("open_interest", [])
-    ticker = derivatives.get("ticker", [])
-    funding_rate = funding[0].get("fundingRate") if funding else None
-    funding_text = f"当前资金费率：{float(funding_rate)*100:.4f}%" if funding_rate is not None else "资金费率：数据暂不可用"
-    oi_text = "当前持仓量：数据暂不可用"
-    if oi:
-        oi_value = oi[0].get("oiCcy") or oi[0].get("oi")
-        oi_text = f"当前持仓量（币数）：{oi_value}"
-    price_text = "最新价格：数据暂不可用"
-    if ticker and ticker[0].get("last"):
-        price_text = f"最新价格：{ticker[0]['last']}"
-    lines += ["", f"- {price_text}", f"- {funding_text}", f"- {oi_text}", "",
-              "### 简要结论", "",
-              f"多周期结构总体{overall}；当前策略信号方向已独立列示。{derivative_summary}变化样本不足的窗口已标记，不做推断。", "",
+    lines += ["", "### 简要结论", "",
+              f"综合倾向为{market_bias}。{derivative_summary} {funding_direction}。", "",
+              "衍生品数据目前已展示价格、持仓量及资金费率变化；主动买卖量、多空账户比及大户多空比待接入采集接口。", "",
               "## 二、各策略信号与概率统计", "", "### 当前待审信号", ""]
+
     active = active_signals or []
     if active:
         lines += ["| 策略 | 周期 | 方向 | 信号角色 | 状态 | 信号时间 | 入场/触发价 | TP | SL | 有效截止 |",
