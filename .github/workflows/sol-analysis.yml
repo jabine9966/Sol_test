@@ -1,11 +1,10 @@
 name: SOLUSDT V2 analysis (scheduled + manual)
-# Manual test execution trigger (push-based)
 on:
   push:
     branches: [main]
   schedule:
-    # Cron is UTC; minute offsets remain the same in Beijing (UTC+8).
-    - cron: "1,16,31,46 * * * *"
+    # 5-minute polling provides a catch-up window if the nominal schedule is delayed.
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       symbol:
@@ -23,25 +22,65 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Schedule window gate
+        id: schedule_gate
+        run: |
+          python - <<'PY'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import os
+          now = datetime.now(ZoneInfo("Asia/Shanghai"))
+          minute = now.minute
+          slots = (0, 15, 30, 45)
+          slot_minute = (minute // 15) * 15
+          in_window = minute - slot_minute <= 10
+          slot = now.replace(minute=slot_minute, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M+08:00")
+          run = "true" if in_window or os.getenv("GITHUB_EVENT_NAME") != "schedule" else "false"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"run={run}\nslot={slot}\n")
+          print(f"Beijing time={now:%Y-%m-%d %H:%M}; slot={slot}; eligible={run}")
+          PY
       - name: Checkout
+        if: steps.schedule_gate.outputs.run == 'true'
         uses: actions/checkout@v4
+      - name: Skip already completed schedule slot
+        id: dedupe
+        if: steps.schedule_gate.outputs.run == 'true'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          slot = os.environ.get("SCHEDULE_SLOT", "")
+          marker = Path("data/last_scheduled_slot.txt")
+          previous = marker.read_text().strip() if marker.exists() else ""
+          run = "false" if os.getenv("GITHUB_EVENT_NAME") == "schedule" and previous == slot else "true"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"run={run}\n")
+          print(f"Current scheduled slot={slot}; previously completed={previous or 'none'}; run={run}")
+          PY
+        env:
+          SCHEDULE_SLOT: ${{ steps.schedule_gate.outputs.slot }}
       - name: Set up Python
+        if: steps.dedupe.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - name: Install requirements
+        if: steps.dedupe.outputs.run == 'true'
         run: pip install -r requirements.txt
       - name: Unit tests
+        if: steps.dedupe.outputs.run == 'true'
         run: pytest -q
       - name: Fetch OKX market data and build report
         id: market_analysis
+        if: steps.dedupe.outputs.run == 'true'
         continue-on-error: true
         env:
           SYMBOL: ${{ inputs.symbol || 'SOLUSDT' }}
         run: python src/main.py
       - name: Update report section in README
-        if: always()
+        if: steps.market_analysis.outcome == 'success'
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -57,20 +96,26 @@ jobs:
           content = before + start + "\n\n" + report.rstrip() + "\n\n" + end + after
           readme.write_text(content, encoding="utf-8")
           PY
-      - name: Commit updated README report
-        if: always()
+      - name: Commit report and scheduled-slot marker
+        if: steps.market_analysis.outcome == 'success'
+        env:
+          SCHEDULE_SLOT: ${{ steps.schedule_gate.outputs.slot }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md docs/report-assets/multi_tf_latest.png docs/report-assets/derivatives_latest.png data/trade_signals.csv
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            mkdir -p data
+            printf '%s\n' "$SCHEDULE_SLOT" > data/last_scheduled_slot.txt
+          fi
+          git add README.md docs/report-assets/multi_tf_latest.png docs/report-assets/derivatives_latest.png data/trade_signals.csv data/last_scheduled_slot.txt
           if git diff --cached --quiet; then
-            echo "README report is unchanged; no commit needed."
+            echo "Report unchanged; no commit needed."
           else
-            git commit -m "Update latest SOL analysis report in README"
+            git commit -m "Update latest SOL analysis report"
             git push
           fi
       - name: Upload report and chart/data
-        if: always()
+        if: always() && steps.dedupe.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: sol-analysis-${{ github.run_number }}
