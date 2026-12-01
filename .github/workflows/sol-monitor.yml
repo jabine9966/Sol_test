@@ -1,0 +1,56 @@
+name: SOL Strategy Research Monitor
+
+on:
+  schedule:
+    # Beijing time (UTC+8): every hour at :01, :16, :31, :46.
+    # GitHub cron is UTC; minute values remain identical for this cadence.
+    - cron: "1,16,31,46 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sol-test-scheduled-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install project
+        run: python -m pip install --upgrade pip && python -m pip install -e .
+
+      - name: Run market collection and signal review
+        id: run_monitor
+        continue-on-error: true
+        run: python -m sol_test
+
+      - name: Persist report and signal state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # README is the user-facing report. Persistent signal records/events/statistics
+          # and the rolling derivatives history are needed across ephemeral runners.
+          git add README.md
+          git add -f data/signals/signal_ledger.json data/signals/signal_events.jsonl data/signals/statistics.json data/tmp/derivatives_history.jsonl 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Automated SOL market report and signal-state update"
+            git push origin main
+          else
+            echo "No report/state changes to commit."
+          fi
+
+      - name: Fail workflow if monitor failed
+        if: steps.run_monitor.outcome == 'failure'
+        run: exit 1
