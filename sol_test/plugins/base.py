@@ -1,5 +1,5 @@
 """Stable plugin contract. Strategy plugins are pure signal evaluators.
-They may not perform network I/O, file writes, signal monitoring, or settlement.
+They may not perform network I/O, file writes, signal monitoring, or settlement. Signal timestamps should represent the close time of the strategy candle; entry trigger prices and TP/SL targets must be included in each emitted signal.
 """
 from __future__ import annotations
 from abc import ABC, abstractmethod
