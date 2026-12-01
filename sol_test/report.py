@@ -115,6 +115,9 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         lines += ["| 策略 | 周期 | 方向 | 信号角色 | 状态 | 信号时间 | 入场/触发价 | TP | SL | 有效截止 |",
                   "|---|---|---|---|---|---|---:|---:|---:|---|"]
         status_labels = {"WAITING_ENTRY":"等待入场", "IN_POSITION":"持仓审查中", "ENTRY_TRIGGERED":"已入场"}
+        for sig in active:
+            if sig.get("signal_role") in {"TP", "SL"} and sig.get("status") == "WAITING_ENTRY":
+                sig["status_label"] = "等待TP/SL触发"
         for sig in active[:20]:
             signal_time = datetime.fromtimestamp(int(sig["signal_timestamp_ms"]) / 1000, timezone.utc).astimezone(BEIJING).strftime("%m-%d %H:%M")
             role = sig.get("signal_role", "ENTRY")
@@ -122,7 +125,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
             entry = sig.get("entry_price") if sig.get("entry_price") is not None else rule.get("trigger_price", sig.get("signal_price"))
             deadline = sig.get("evaluation_deadline_ms") if sig.get("status") == "IN_POSITION" else sig.get("entry_deadline_ms")
             deadline_text = datetime.fromtimestamp(int(deadline) / 1000, timezone.utc).astimezone(BEIJING).strftime("%m-%d %H:%M") if deadline else "—"
-            lines.append(f"| {sig.get('name',sig.get('strategy_id','—'))} | {sig.get('timeframe','—')} | {sig.get('direction','—')} | {role} | {status_labels.get(sig.get('status',''),sig.get('status','—'))} | {signal_time} | {entry if entry is not None else '—'} | {sig.get('take_profit','—')} | {sig.get('stop_loss','—')} | {deadline_text} |")
+            lines.append(f"| {sig.get('name',sig.get('strategy_id','—'))} | {sig.get('timeframe','—')} | {sig.get('direction','—')} | {role} | {sig.get('status_label',status_labels.get(sig.get('status',''),sig.get('status','—')))} | {signal_time} | {entry if entry is not None else '—'} | {sig.get('take_profit','—')} | {sig.get('stop_loss','—')} | {deadline_text} |")
         lines.append("")
     else:
         lines += ["当前没有待审信号。", ""]
