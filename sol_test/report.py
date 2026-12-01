@@ -149,7 +149,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
               f"- **当前价格：** {_price(latest_price) if latest_price is not None else '暂不可用'}",
               f"- **当前资金费率：** {float(funding_rate)*100:.4f}%" if funding_rate is not None else "- **当前资金费率：** 暂不可用",
               f"- **当前持仓量：** {oi_value if oi_value is not None else '暂不可用'}",
-              "- **数据覆盖说明：** 目前采集价格、持仓量和资金费率；主动买卖量、多空账户比、大户账户多空比及大户持仓多空比接口尚未接入。", "",
+              "- **数据覆盖说明：** 价格使用历史5分钟K线；持仓量、主动买卖净量、多空账户比、大户账户多空比及大户持仓多空比均已接入OKX Rubik历史接口。资金费率变化使用本地采样比较，5m/15m/2H窗口可能因历史采样时间不匹配而显示暂无历史参考。", "",
               "## 二、各策略信号与概率统计", "", "### 当前待审信号", ""]
 
 
