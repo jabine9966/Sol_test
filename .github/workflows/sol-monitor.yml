@@ -49,7 +49,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add README.md
-          git add -f data/report/open_interest_change.svg\n          git add -f data/report/taker_net_volume_change.svg
+          git add -f data/report/open_interest_change.svg
+          git add -f data/report/taker_net_volume_change.svg
           # Durable signal lifecycle state must survive ephemeral GitHub runners.
           for file in data/signals/signal_ledger.json data/signals/signal_events.jsonl data/signals/statistics.json; do
             if [ -f "$file" ]; then git add -f "$file"; fi
