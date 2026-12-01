@@ -63,6 +63,9 @@ jobs:
           fi
           if ! git diff --cached --quiet; then
             git commit -m "Automated SOL market report and signal-state update"
+            # Rebase generated report/state commits onto any concurrent source updates.
+            git fetch origin main
+            git rebase origin/main
             git push origin main
           else
             echo "No report/state changes to commit."
