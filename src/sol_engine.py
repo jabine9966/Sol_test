@@ -6,7 +6,7 @@ import requests
 import pandas as pd
 import numpy as np
 
-BASES = ["https://www.okx.com", "https://www.okx.com"]
+BASES = ["https://www.okx.com", "https://okx.com"]
 TIMEFRAMES = ["4h", "2h", "1h", "30m", "15m"]
 OKX_BARS = {"4h":"4H", "2h":"2H", "1h":"1H", "30m":"30m", "15m":"15m"}
 INTERVAL_MINUTES = {"4h":240,"2h":120,"1h":60,"30m":30,"15m":15}

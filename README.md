@@ -8,7 +8,7 @@ Automated research project for OKX public-market-data checks and the SOLUSDT sev
 - Manual workflow dispatch remains available for one-off tests.
 
 ## Latest report (auto-updated)
-The report below is replaced by each successful analysis run. Open this README in the GitHub app/client to view the latest summary without downloading artifacts.
+The report below is replaced by every run, including diagnostic reports when market data fetches fail. Open this README in the GitHub app/client to view the latest summary without downloading artifacts.
 
 <!-- LIVE_REPORT_START -->
 
