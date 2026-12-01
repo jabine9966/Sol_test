@@ -97,12 +97,13 @@ class SignalLedger:
             signal_price = float(signal.signal_price)
             tp_price = float(signal.take_profit)
             sl_price = float(signal.stop_loss)
-            entry_rule = signal.entry_rule or {}
+            entry_rule = dict(signal.entry_rule or {})
             rule_type = entry_rule.get("type", "price_touch")
             raw_trigger = entry_rule.get("trigger_price")
             if raw_trigger is None:
                 raw_trigger = signal_price if role == "ENTRY" else (tp_price if role == "TP" else sl_price)
             trigger_price = float(raw_trigger)
+            entry_rule.setdefault("trigger_price", trigger_price)
             if min(signal_price, tp_price, sl_price, trigger_price) <= 0:
                 return False, "non_positive_price"
             if role == "ENTRY":
@@ -135,7 +136,7 @@ class SignalLedger:
             strategy_version=signal.strategy_version, timeframe=signal.timeframe,
             direction=signal.direction.upper(), signal_type=signal.signal_type, signal_role=role,
             signal_timestamp_ms=signal.signal_timestamp_ms, signal_price=signal.signal_price,
-            entry_rule=signal.entry_rule, entry_deadline_ms=signal_deadline,
+            entry_rule=entry_rule, entry_deadline_ms=signal_deadline,
             take_profit=signal.take_profit, stop_loss=signal.stop_loss,
             evaluation_deadline_ms=None if role == "ENTRY" else signal_deadline,
             snapshot=signal.snapshot, dedupe_key=namespace, dedupe_until_ms=dedupe_until)
