@@ -36,7 +36,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796138700000
+    "last_monitor_ts": 1796139600000
   },
   "rsi_trend_15m-1796137200000-LONG-5b4ece4001": {
     "signal_id": "rsi_trend_15m-1796137200000-LONG-5b4ece4001",
@@ -75,7 +75,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796138700000
+    "last_monitor_ts": 1796139600000
   },
   "rsi_trend_30m-1796137200000-LONG-f8527e7d5c": {
     "signal_id": "rsi_trend_30m-1796137200000-LONG-f8527e7d5c",
@@ -114,7 +114,7 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796138700000
+    "last_monitor_ts": 1796139600000
   },
   "rsi_trend_15m-1796138100000-SHORT-5231fffbd2": {
     "signal_id": "rsi_trend_15m-1796138100000-SHORT-5231fffbd2",
@@ -153,6 +153,6 @@
     "outcome_timestamp_ms": null,
     "outcome_price": null,
     "outcome": null,
-    "last_monitor_ts": 1796138700000
+    "last_monitor_ts": 1796139600000
   }
 }
