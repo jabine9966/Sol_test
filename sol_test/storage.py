@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 from .config import TEMP_DATA_DIR, SIGNAL_STATE_DIR, COLLECTOR
 
+GUARD_FILES = {"request_guard.lock", "request_guard_state.json"}
+
 
 def ensure_dirs() -> None:
     TEMP_DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -58,17 +60,18 @@ def write_cache(dataset_key: str, data: Any) -> None:
 
 
 def cleanup_temp_files(ttl_hours: int | None = None) -> dict[str, int]:
-    """Delete only files inside the dedicated temporary folder and expired by TTL.
+    """Remove only aged files in the temporary directory.
 
-    Never removes signal-ledger/state files. Incomplete .tmp writes are removed
-    after a short age threshold. Unknown files and directories are left untouched.
+    Persistent request-guard files are never removed, even when stale, because
+    unlinking an active lock path can break cross-process exclusion. Signal state
+    is outside this folder and cannot be touched by this cleanup operation.
     """
     ensure_dirs()
     ttl = (COLLECTOR.temp_file_ttl_hours if ttl_hours is None else ttl_hours) * 3600
     now = time.time()
     removed_expired = removed_partial = 0
     for p in TEMP_DATA_DIR.iterdir():
-        if not p.is_file():
+        if not p.is_file() or p.name in GUARD_FILES:
             continue
         age = now - p.stat().st_mtime
         if p.suffix == ".tmp" and age > 300:
