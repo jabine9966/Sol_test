@@ -67,6 +67,12 @@ def run(refresh: bool = False) -> int:
                                   "timeframe": "—", "direction_state": "插件加载异常"})
         statistics = calculate_statistics(ledger.records, plugins.list_enabled())
         save_statistics(statistics)
+        terminal_statuses = {"TP_HIT", "SL_HIT", "ENTRY_EXPIRED", "OUTCOME_EXPIRED", "DATA_UNAVAILABLE", "AMBIGUOUS"}
+        name_map = {p.metadata.strategy_id: p.metadata.name for p in plugins.list_enabled()}
+        active_signal_rows = [dict(record, name=name_map.get(record.get("strategy_id"), record.get("strategy_id")))
+                              for record in ledger.records.values()
+                              if record.get("status") not in terminal_statuses]
+        active_signal_rows.sort(key=lambda row: int(row.get("signal_timestamp_ms", 0)), reverse=True)
         note = "采集、审查与基础统计完成"
         if quality["warnings"]:
             note += "；数据警告：" + "；".join(quality["warnings"])
@@ -80,7 +86,8 @@ def run(refresh: bool = False) -> int:
                           "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
         status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
         write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
-                    derivatives_windows=derivative_windows, strategy_market_states=current_states)
+                    derivatives_windows=derivative_windows, strategy_market_states=current_states,
+                    active_signals=active_signal_rows)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
         print(f"信号监测结果：{monitor_counts}；新登记：{registered}；重复/拒绝：{ignored}")
