@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime, timezone
 from .collector import OKXCollector
 from .config import TIMEFRAMES, TEMP_DATA_DIR
+from .history import append_derivatives_sample, summarize_derivative_windows
 from .indicators import timeframe_summary
 from .report import write_report
 from .storage import cleanup_temp_files, ensure_dirs, write_json_atomic
@@ -16,11 +17,14 @@ def run(refresh: bool = False) -> int:
     try:
         snapshot = collector.collect_snapshot(refresh=refresh)
         summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
-        # Latest combined snapshot remains temporary and is excluded from Git.
+        derivative_history = append_derivatives_sample(snapshot)
+        derivative_windows = summarize_derivative_windows(derivative_history)
         write_json_atomic(TEMP_DATA_DIR / "latest_snapshot.json",
-                         {"saved_at": datetime.now(timezone.utc).isoformat(), "snapshot": snapshot, "summaries": summaries})
+                         {"saved_at": datetime.now(timezone.utc).isoformat(), "snapshot": snapshot,
+                          "summaries": summaries, "derivative_windows": derivative_windows})
         status = {"ok": True, "note": "采集与基础指标计算完成"}
-        write_report(summaries, snapshot, strategy_stats=[], run_status=status)
+        write_report(summaries, snapshot, strategy_stats=[], run_status=status,
+                    derivatives_windows=derivative_windows)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
         print(f"临时文件清理：过期 {cleanup['expired_removed']} 个，残留临时文件 {cleanup['partial_removed']} 个")
