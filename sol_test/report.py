@@ -53,10 +53,12 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
              "## 一、衍生数据变化与市场综述", "",
              "衍生指标优先使用 OKX 历史数据接口按时间窗口对齐；不再以本地15分钟采样点是否命中作为主要数据来源。", "",
              "### 多粒度衍生数据变化", "",
-             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量 | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量(USDT) | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     rubik = derivatives.get("rubik", {})
     def metric_text(value, suffix="", precision=2):
         return f"{float(value):+.{precision}f}{suffix}" if value is not None else "接口无数据"
+    def ratio_text(value):
+        return f"{float(value):.3f}" if value is not None else "接口无数据"
     for tf in TIMEFRAMES:
         row = windows.get(tf, {})
         price_text = metric_text(row.get("price_change_pct"), "%")
@@ -70,7 +72,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         lsa = row.get("long_short_accounts_ratio")
         topa = row.get("top_trader_accounts_ratio")
         topp = row.get("top_trader_positions_ratio")
-        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {metric_text(lsa, '', 3)} | {metric_text(topa, '', 3)} | {metric_text(topp, '', 3)} |")
+        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {ratio_text(lsa)} | {ratio_text(topa)} | {ratio_text(topp)} |")
         usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
     joint = []
     funding_changes = []
