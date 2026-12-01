@@ -50,13 +50,13 @@ def bollinger(values: list[float], period: int = 20, width: float = 2.0) -> tupl
     sd = math.sqrt(variance)
     return mean + width * sd, mean, mean - width * sd
 
-def timeframe_summary(candles: list[dict[str, Any]]) -> dict[str, Any]:
+def timeframe_summary(candles: list[dict[str, Any]], precomputed: dict[str, Any] | None = None) -> dict[str, Any]:
     closed = [c for c in candles if c.get("confirmed")]
     if not closed:
         return {"status": "insufficient_data", "trend": "insufficient_data"}
     closes = [float(c["close"]) for c in closed]
     latest = closed[-1]
-    snapshot = build_indicator_snapshot(closed)
+    snapshot = precomputed or build_indicator_snapshot(closed)
     series = snapshot["series"]
     latest_values = snapshot["latest"]
     ma20, ma60, ma120 = latest_values.get("ma20"), latest_values.get("ma60"), latest_values.get("ma120")
