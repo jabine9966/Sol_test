@@ -3,7 +3,7 @@ name: SOL Strategy Research Monitor
 on:
   schedule:
     # Fixed Beijing-time schedule: every hour at 01, 16, 31, 46 (UTC minute is identical).
-    - cron: "1,16,31,46 * * * *"
+    - cron: "1-59/15 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
