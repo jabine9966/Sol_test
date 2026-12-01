@@ -45,11 +45,11 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
              "## 一、衍生数据变化与市场综述", "",
              "本部分不再展示多周期技术指标状态，重点观察价格、持仓及衍生品资金行为在不同窗口的变化，并据此总结市场。", "",
              "### 多粒度衍生数据变化", "",
-             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 |", "|---|---:|---:|---:|---:|"]
+             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖量/净流 | 多空账户比 | 大户账户多空比 | 大户持仓多空比 |", "|---|---:|---:|---:|---:|---|---|---|---|"]
     for tf in TIMEFRAMES:
         row = windows.get(tf, {})
         if row.get("status") != "ok":
-            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 | 数据不足 |")
+            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 | 数据不足 | 待接入 | 待接入 | 待接入 | 待接入 |")
             continue
         price_change = row.get("price_change_pct")
         oi_change = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
@@ -59,7 +59,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         funding_change_text = f"{funding_change*10000:+.2f} bps" if funding_change is not None else "—"
         current_funding = row.get("current_funding_rate")
         funding_text = f"{current_funding*100:.4f}%" if current_funding is not None else "—"
-        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} |")
+        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | 待接入 | 待接入 | 待接入 | 待接入 |")
     usable_windows = [row for row in windows.values() if row.get("status") == "ok"]
     joint = []
     funding_changes = []
