@@ -51,24 +51,27 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     windows = derivatives_windows or {}
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
              "## 一、衍生数据变化与市场综述", "",
-             "本部分不再展示多周期技术指标状态，重点观察价格、持仓及衍生品资金行为在不同窗口的变化，并据此总结市场。", "",
+             "衍生指标优先使用 OKX 历史数据接口按时间窗口对齐；不再以本地15分钟采样点是否命中作为主要数据来源。", "",
              "### 多粒度衍生数据变化", "",
-             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖量/净流 | 多空账户比 | 大户账户多空比 | 大户持仓多空比 |", "|---|---:|---:|---:|---:|---|---|---|---|"]
+             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量 | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    rubik = derivatives.get("rubik", {})
+    def metric_text(value, suffix="", precision=2):
+        return f"{float(value):+.{precision}f}{suffix}" if value is not None else "接口无数据"
     for tf in TIMEFRAMES:
         row = windows.get(tf, {})
-        if row.get("status") != "ok":
-            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 | 数据不足 | 待接入 | 待接入 | 待接入 | 待接入 |")
-            continue
-        price_change = row.get("price_change_pct")
-        oi_change = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
+        price_text = metric_text(row.get("price_change_pct"), "%")
+        oi_text = metric_text(row.get("oi_usd_change_pct"), "%")
         funding_change = row.get("funding_rate_change_abs")
-        price_text = f"{price_change:+.2f}%" if price_change is not None else "—"
-        oi_text = f"{oi_change:+.2f}%" if oi_change is not None else "—"
-        funding_change_text = f"{funding_change*10000:+.2f} bps" if funding_change is not None else "—"
-        current_funding = row.get("current_funding_rate")
-        funding_text = f"{current_funding*100:.4f}%" if current_funding is not None else "—"
-        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | 待接入 | 待接入 | 待接入 | 待接入 |")
-    usable_windows = [row for row in windows.values() if row.get("status") == "ok"]
+        funding_change_text = f"{float(funding_change)*10000:+.2f} bps" if funding_change is not None else "暂无历史参考"
+        current_funding = (derivatives.get("funding_rate") or [{}])[0].get("fundingRate")
+        funding_text = f"{float(current_funding)*100:.4f}%" if current_funding is not None else "接口无数据"
+        taker_net = row.get("taker_net_volume")
+        taker_text = f"{float(taker_net):+.2f}" if taker_net is not None else "接口无数据"
+        lsa = row.get("long_short_accounts_ratio")
+        topa = row.get("top_trader_accounts_ratio")
+        topp = row.get("top_trader_positions_ratio")
+        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {metric_text(lsa, '', 3)} | {metric_text(topa, '', 3)} | {metric_text(topp, '', 3)} |")
+        usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
     joint = []
     funding_changes = []
     for row in usable_windows:
