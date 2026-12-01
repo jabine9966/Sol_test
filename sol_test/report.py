@@ -72,6 +72,24 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         oi_text = f"{oi_change:+.2f}%" if oi_change is not None else "—"
         funding_text = f"{funding_change*10000:+.2f} bps" if funding_change is not None else "—"
         lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_text} |")
+    usable_windows = [row for row in windows.values() if row.get("status") == "ok"]
+    joint = []
+    for row in usable_windows:
+        price_delta = row.get("price_change_pct")
+        oi_delta = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
+        if price_delta is not None and oi_delta is not None:
+            joint.append((price_delta, oi_delta))
+    if not joint:
+        derivative_summary = "衍生数据历史采样尚不足以形成价格与持仓量的多窗口变化结论。"
+    else:
+        price_up = sum(p > 0 for p, _ in joint)
+        price_down = sum(p < 0 for p, _ in joint)
+        oi_up = sum(o > 0 for _, o in joint)
+        oi_down = sum(o < 0 for _, o in joint)
+        both_up = sum(p > 0 and o > 0 for p, o in joint)
+        both_down = sum(p < 0 and o < 0 for p, o in joint)
+        derivative_summary = (f"在可用的{len(joint)}个窗口中，价格上涨/下跌分别{price_up}/{price_down}个，"
+                             f"持仓量增加/减少分别{oi_up}/{oi_down}个；价格与持仓量同步上升{both_up}个窗口、同步下降{both_down}个窗口。")
     funding = derivatives.get("funding_rate", [])
     oi = derivatives.get("open_interest", [])
     ticker = derivatives.get("ticker", [])
@@ -86,7 +104,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         price_text = f"最新价格：{ticker[0]['last']}"
     lines += ["", f"- {price_text}", f"- {funding_text}", f"- {oi_text}", "",
               "### 简要结论", "",
-              f"多周期结构总体{overall}；当前策略信号方向已独立列示。衍生数据变化样本不足的窗口已标记，不做推断。", "",
+              f"多周期结构总体{overall}；当前策略信号方向已独立列示。{derivative_summary}变化样本不足的窗口已标记，不做推断。", "",
               "## 二、各策略信号与概率统计", ""]
     stats = strategy_stats or []
     if not stats:
