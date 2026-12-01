@@ -44,7 +44,8 @@ def run():
         if len(frames)==1:axes=[axes]
         for a,(tf,df) in zip(axes,frames.items()):
             d=indicators(df);a.plot(d.open_time,d.close,label="Close")
-            for c in ("ema9","ema21","ema55","kijun","ma20","ma60"):a.plot(d.open_time,d[c],label=c.upper(),linewidth=.8)\n            a.plot(d.open_time,d.bb_upper,label="BB Upper",linewidth=.8,linestyle="--");a.plot(d.open_time,d.bb_mid,label="BB Mid",linewidth=.8,linestyle=":");a.plot(d.open_time,d.bb_lower,label="BB Lower",linewidth=.8,linestyle="--");a.fill_between(d.open_time,d.bb_lower,d.bb_upper,alpha=.08)
+            for c in ("ema9","ema21","ema55","kijun","ma20","ma60"):a.plot(d.open_time,d[c],label=c.upper(),linewidth=.8)
+            a.plot(d.open_time,d.bb_upper,label="BB Upper",linewidth=.8,linestyle="--");a.plot(d.open_time,d.bb_mid,label="BB Mid",linewidth=.8,linestyle=":");a.plot(d.open_time,d.bb_lower,label="BB Lower",linewidth=.8,linestyle="--");a.fill_between(d.open_time,d.bb_lower,d.bb_upper,alpha=.08)
             a.set_title(f"{tf} | {d.close.iloc[-1]:.3f} | bull {report['timeframes'][tf].get('bull_score')}/8");a.legend(ncol=4,fontsize=7);a.grid(alpha=.2)
         fig.savefig(OUT/"multi_tf_chart.png",dpi=135);fig.savefig(ASSETS/"multi_tf_latest.png",dpi=135);plt.close(fig)
     if report["derivatives"]:chart_derivatives(report["derivatives"],OUT/"derivatives_dashboard.png");chart_derivatives(report["derivatives"],ASSETS/"derivatives_latest.png")
