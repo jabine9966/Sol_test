@@ -93,6 +93,30 @@ class SignalLedger:
             return False, "unsupported_direction"
         if signal.timeframe not in {"15m", "30m"}:
             return False, "unsupported_strategy_timeframe"
+        try:
+            signal_price = float(signal.signal_price)
+            tp_price = float(signal.take_profit)
+            sl_price = float(signal.stop_loss)
+            entry_rule = signal.entry_rule or {}
+            rule_type = entry_rule.get("type", "price_touch")
+            trigger_price = float(entry_rule.get("trigger_price", signal_price))
+            if min(signal_price, tp_price, sl_price, trigger_price) <= 0:
+                return False, "non_positive_price"
+            if role == "ENTRY":
+                if rule_type not in {"price_touch", "close_above", "close_below"}:
+                    return False, "unsupported_entry_rule"
+                if signal.direction.upper() == "LONG" and not (tp_price > trigger_price > sl_price):
+                    return False, "invalid_long_tp_sl"
+                if signal.direction.upper() == "SHORT" and not (tp_price < trigger_price < sl_price):
+                    return False, "invalid_short_tp_sl"
+            else:
+                role_target = entry_rule.get("trigger_price")
+                if role_target is None:
+                    role_target = tp_price if role == "TP" else sl_price
+                if float(role_target) <= 0:
+                    return False, "invalid_role_trigger_price"
+        except (TypeError, ValueError, AttributeError):
+            return False, "invalid_signal_price_or_rule"
         # Core fixes validity horizons so plugins cannot accidentally alter them.
         signal_deadline = signal.signal_timestamp_ms + self._dedupe_duration(role)
         dedupe_until = signal_deadline
