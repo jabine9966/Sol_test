@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from typing import Any
-from .config import REPORT_PATH, OPEN_INTEREST_CHART_PATH, TIMEFRAMES
+from .config import REPORT_PATH, OPEN_INTEREST_CHART_PATH, TAKER_NET_CHART_PATH, TIMEFRAMES
 
 BEIJING = ZoneInfo("Asia/Shanghai")
 TREND_LABEL = {"bullish": "偏多", "bearish": "偏空", "neutral": "震荡", "insufficient_data": "数据不足"}
@@ -114,7 +114,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         topa = row.get("top_trader_accounts_ratio")
         topp = row.get("top_trader_positions_ratio")
         lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {ratio_text(lsa)} | {ratio_text(topa)} | {ratio_text(topp)} |")
-    lines += ["", "![各粒度持仓量变化对比](data/report/open_interest_change.svg)", ""]
+    lines += ["", "![各粒度持仓量变化对比](data/report/open_interest_change.svg)", "", "![各粒度主动买卖净量变化对比](data/report/taker_net_volume_change.svg)", ""]
     usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
     joint = []
     funding_changes = []
@@ -207,5 +207,5 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
 def write_report(*args: Any, **kwargs: Any) -> str:
     content = render_report(*args, **kwargs)
     REPORT_PATH.write_text(content, encoding="utf-8")
-    _write_open_interest_chart(kwargs.get("derivatives_windows") or (args[4] if len(args) > 4 else {}) or {})
+    windows = kwargs.get("derivatives_windows") or (args[4] if len(args) > 4 else {}) or {}\n    _write_open_interest_chart(windows)\n    _write_taker_net_chart(windows)
     return content
