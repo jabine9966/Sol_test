@@ -2,8 +2,8 @@ name: SOL Strategy Research Monitor
 
 on:
   schedule:
-    # Re-register the schedule after missing cron events; avoid common congestion slots.
-    - cron: "7,22,37,52 * * * *"
+    # Fixed Beijing-time schedule: every hour at 01, 16, 31, 46 (UTC minute is identical).
+    - cron: "1,16,31,46 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
