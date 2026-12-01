@@ -80,7 +80,7 @@ def _write_open_interest_chart(windows: dict[str, dict[str, Any]]) -> None:
             parts.append(f'<text x="{zero_x:.1f}" y="{y+5}" font-size="14" font-family="Arial,sans-serif" text-anchor="middle" fill="#777">数据不足</text>')
     parts.append('</svg>')
     OPEN_INTEREST_CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OPEN_INTEREST_CHART_PATH.write_text("\\n".join(parts), encoding="utf-8")
+    OPEN_INTEREST_CHART_PATH.write_text("\n".join(parts), encoding="utf-8")
 
 def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
@@ -207,5 +207,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
 def write_report(*args: Any, **kwargs: Any) -> str:
     content = render_report(*args, **kwargs)
     REPORT_PATH.write_text(content, encoding="utf-8")
-    windows = kwargs.get("derivatives_windows") or (args[4] if len(args) > 4 else {}) or {}\n    _write_open_interest_chart(windows)\n    _write_taker_net_chart(windows)
+    windows = kwargs.get("derivatives_windows") or (args[4] if len(args) > 4 else {}) or {}
+    _write_open_interest_chart(windows)
+    _write_taker_net_chart(windows)
     return content
