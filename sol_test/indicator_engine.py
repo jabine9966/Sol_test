@@ -170,8 +170,8 @@ def build_indicator_snapshot(candles: list[dict[str, Any]]) -> dict[str, Any]:
     dmi = dmi_series(closed)
     st = supertrend_series(closed)
     indicators: dict[str, Any] = {
-        "ma20": sma_series(closes, 20), "ma60": sma_series(closes, 60), "ma120": sma_series(closes, 120),
-        "ema9": ema_series(closes, 9), "ema21": ema_series(closes, 21), "ema55": ema_series(closes, 55),
+        "ma20": sma_series(closes, 20), "ma30": sma_series(closes, 30), "ma60": sma_series(closes, 60), "ma120": sma_series(closes, 120),
+        "ema9": ema_series(closes, 9), "ema10": ema_series(closes, 10), "ema21": ema_series(closes, 21), "ema55": ema_series(closes, 55),
         "rsi14": rsi_series(closes, 14),
         "macd_line": macd["line"], "macd_signal": macd["signal"], "macd_hist": macd["hist"],
         "bb_upper": bb["upper"], "bb_middle": bb["middle"], "bb_lower": bb["lower"],
