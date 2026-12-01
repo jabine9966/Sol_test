@@ -4,7 +4,6 @@ import json
 import os
 import tempfile
 import time
-from pathlib import Path
 from typing import Any
 from .config import TEMP_DATA_DIR
 from .storage import ensure_dirs
@@ -24,6 +23,14 @@ def _latest_value(items: list[dict[str, Any]], key: str) -> float | None:
     except (TypeError, ValueError):
         return None
 
+def _latest_ts(items: list[dict[str, Any]]) -> int | None:
+    if not items:
+        return None
+    try:
+        return int(items[0].get("ts")) if items[0].get("ts") else None
+    except (TypeError, ValueError):
+        return None
+
 def _write_history_atomic(lines: list[dict[str, Any]]) -> None:
     ensure_dirs()
     fd, temp_name = tempfile.mkstemp(prefix="derivatives_history.", suffix=".tmp", dir=str(TEMP_DATA_DIR))
@@ -40,11 +47,10 @@ def append_derivatives_sample(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     ticker, funding, oi = snapshot.get("ticker", []), snapshot.get("funding_rate", []), snapshot.get("open_interest", [])
     sample = {
         "observed_at_ms": int(time.time() * 1000),
-        "price": _latest_value(ticker, "last"),
-        "funding_rate": _latest_value(funding, "fundingRate"),
-        "oi_contracts": _latest_value(oi, "oi"),
-        "oi_coin": _latest_value(oi, "oiCcy"),
-        "oi_usd": _latest_value(oi, "oiUsd"),
+        "price": _latest_value(ticker, "last"), "price_ts": _latest_ts(ticker),
+        "funding_rate": _latest_value(funding, "fundingRate"), "funding_ts": _latest_ts(funding),
+        "oi_contracts": _latest_value(oi, "oi"), "oi_coin": _latest_value(oi, "oiCcy"),
+        "oi_usd": _latest_value(oi, "oiUsd"), "oi_ts": _latest_ts(oi),
     }
     old: list[dict[str, Any]] = []
     if HISTORY_PATH.exists():
@@ -71,10 +77,14 @@ def summarize_derivative_windows(history: list[dict[str, Any]]) -> dict[str, dic
         return {name: {"status": "insufficient_history"} for name in WINDOWS_MINUTES}
     history = sorted(history, key=lambda x: int(x.get("observed_at_ms", 0)))
     latest = history[-1]
-    latest_ts = int(latest["observed_at_ms"])
+    latest_obs = int(latest["observed_at_ms"])
     summaries: dict[str, dict[str, Any]] = {}
+    freshness_ms = {"price": 90_000, "funding_rate": 10 * 60_000,
+                    "oi_contracts": 10 * 60_000, "oi_coin": 10 * 60_000, "oi_usd": 10 * 60_000}
+    ts_keys = {"price": "price_ts", "funding_rate": "funding_ts",
+               "oi_contracts": "oi_ts", "oi_coin": "oi_ts", "oi_usd": "oi_ts"}
     for name, minutes in WINDOWS_MINUTES.items():
-        target = latest_ts - minutes * 60_000
+        target = latest_obs - minutes * 60_000
         tolerance = TOLERANCE_MINUTES[name] * 60_000
         candidates = [x for x in history[:-1] if abs(int(x.get("observed_at_ms", 0)) - target) <= tolerance]
         if not candidates:
@@ -84,9 +94,16 @@ def summarize_derivative_windows(history: list[dict[str, Any]]) -> dict[str, dic
         row: dict[str, Any] = {"status": "ok", "reference_ts": reference.get("observed_at_ms")}
         for metric in ("price", "funding_rate", "oi_contracts", "oi_coin", "oi_usd"):
             current, previous = latest.get(metric), reference.get(metric)
-            if current is not None and previous is not None:
-                row[metric + "_change_abs"] = float(current) - float(previous)
-                if float(previous) != 0:
-                    row[metric + "_change_pct"] = (float(current) / float(previous) - 1.0) * 100
+            ts_key = ts_keys[metric]
+            current_ts, previous_ts = latest.get(ts_key), reference.get(ts_key)
+            freshness = freshness_ms[metric]
+            if (current is None or previous is None or current_ts is None or previous_ts is None
+                    or latest_obs - int(current_ts) > freshness
+                    or int(reference.get("observed_at_ms", 0)) - int(previous_ts) > freshness
+                    or int(current_ts) <= int(previous_ts)):
+                continue
+            row[metric + "_change_abs"] = float(current) - float(previous)
+            if float(previous) != 0:
+                row[metric + "_change_pct"] = (float(current) / float(previous) - 1.0) * 100
         summaries[name] = row
     return summaries
