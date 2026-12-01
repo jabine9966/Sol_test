@@ -33,6 +33,14 @@ def _overall_state(trends: list[str]) -> str:
 def _pct(value: float | None) -> str:
     return f"{value * 100:.1f}%" if isinstance(value, (int, float)) else "—"
 
+def _price(value: Any) -> str:
+    if value is None:
+        return "—"
+    try:
+        return f"{float(value):.2f}"
+    except (TypeError, ValueError):
+        return str(value)
+
 def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
                  run_status: dict[str, Any] | None = None,
@@ -108,7 +116,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
               f"- **综合倾向：** {market_bias}",
               f"- **价格与持仓关系：** {derivative_summary}",
               f"- **资金费率变化：** {funding_direction}",
-              f"- **当前价格：** {latest_price if latest_price is not None else '暂不可用'}",
+              f"- **当前价格：** {_price(latest_price) if latest_price is not None else '暂不可用'}",
               f"- **当前资金费率：** {float(funding_rate)*100:.4f}%" if funding_rate is not None else "- **当前资金费率：** 暂不可用",
               f"- **当前持仓量：** {oi_value if oi_value is not None else '暂不可用'}",
               "- **数据覆盖说明：** 目前采集价格、持仓量和资金费率；主动买卖量、多空账户比、大户账户多空比及大户持仓多空比接口尚未接入。", "",
@@ -130,7 +138,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
             entry = sig.get("entry_price") if sig.get("entry_price") is not None else rule.get("trigger_price", sig.get("signal_price"))
             deadline = sig.get("evaluation_deadline_ms") if sig.get("status") == "IN_POSITION" else sig.get("entry_deadline_ms")
             deadline_text = datetime.fromtimestamp(int(deadline) / 1000, timezone.utc).astimezone(BEIJING).strftime("%m-%d %H:%M") if deadline else "—"
-            lines.append(f"| {sig.get('name',sig.get('strategy_id','—'))} | {sig.get('timeframe','—')} | {sig.get('direction','—')} | {role} | {sig.get('status_label',status_labels.get(sig.get('status',''),sig.get('status','—')))} | {signal_time} | {entry if entry is not None else '—'} | {sig.get('take_profit','—')} | {sig.get('stop_loss','—')} | {deadline_text} |")
+            lines.append(f"| {sig.get('name',sig.get('strategy_id','—'))} | {sig.get('timeframe','—')} | {sig.get('direction','—')} | {role} | {sig.get('status_label',status_labels.get(sig.get('status',''),sig.get('status','—')))} | {signal_time} | {_price(entry)} | {_price(sig.get('take_profit'))} | {_price(sig.get('stop_loss'))} | {deadline_text} |")
         lines.append("")
     else:
         lines += ["当前没有待审信号。", ""]
