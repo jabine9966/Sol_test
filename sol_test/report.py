@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from typing import Any
-from .config import REPORT_PATH, TIMEFRAMES
+from .config import REPORT_PATH, OPEN_INTEREST_CHART_PATH, TIMEFRAMES
 
 BEIJING = ZoneInfo("Asia/Shanghai")
 TREND_LABEL = {"bullish": "偏多", "bearish": "偏空", "neutral": "震荡", "insufficient_data": "数据不足"}
@@ -54,6 +54,47 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
              "衍生指标优先使用 OKX 历史数据接口按时间窗口对齐；不再以本地15分钟采样点是否命中作为主要数据来源。", "",
              "### 多粒度衍生数据变化", "",
              "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量(USDT) | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+def _write_open_interest_chart(windows: dict[str, dict[str, Any]]) -> None:
+    """Write a GitHub-renderable SVG comparison of OI percentage changes."""
+    labels = ("5m", "15m", "30m", "1H", "2H")
+    values = [windows.get(tf, {}).get("oi_usd_change_pct") for tf in labels]
+    numeric = [float(v) for v in values if isinstance(v, (int, float))]
+    max_abs = max([abs(v) for v in numeric] + [0.1])
+    width, height = 900, 360
+    left, right, top, bottom = 115, 840, 52, 310
+    plot_w = right - left
+    zero_x = left + plot_w / 2
+    half_w = plot_w / 2
+    scale = half_w / max_abs
+    rows_y = [90, 138, 186, 234, 282]
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+             '<rect width="100%" height="100%" fill="#ffffff"/>',
+             '<text x="450" y="28" font-size="21" font-family="Arial,sans-serif" text-anchor="middle" fill="#222">SOL 持仓量变化对比 (%)</text>',
+             f'<line x1="{zero_x:.1f}" y1="{top}" x2="{zero_x:.1f}" y2="{bottom}" stroke="#777" stroke-width="1.5"/>']
+    # Scale markers for symmetric positive/negative comparison.
+    for fraction in (-1, -0.5, 0, 0.5, 1):
+        x = zero_x + half_w * fraction
+        tick = max_abs * fraction
+        parts.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="#e6e6e6" stroke-width="1"/>')
+        parts.append(f'<text x="{x:.1f}" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">{tick:+.2f}%</text>')
+    for tf, value, y in zip(labels, values, rows_y):
+        parts.append(f'<text x="72" y="{y+5}" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">{tf}</text>')
+        if isinstance(value, (int, float)):
+            v = float(value)
+            x_end = zero_x + v * scale
+            x = min(zero_x, x_end)
+            bar_width = abs(x_end-zero_x)
+            color = "#2e9b63" if v >= 0 else "#d84b4b"
+            parts.append(f'<rect x="{x:.1f}" y="{y-12}" width="{max(bar_width,1):.1f}" height="24" rx="3" fill="{color}"/>')
+            text_x = x_end + (8 if v >= 0 else -8)
+            anchor = "start" if v >= 0 else "end"
+            parts.append(f'<text x="{text_x:.1f}" y="{y+5}" font-size="14" font-family="Arial,sans-serif" text-anchor="{anchor}" fill="#222">{v:+.2f}%</text>')
+        else:
+            parts.append(f'<text x="{zero_x:.1f}" y="{y+5}" font-size="14" font-family="Arial,sans-serif" text-anchor="middle" fill="#777">数据不足</text>')
+    parts.append('</svg>')
+    OPEN_INTEREST_CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OPEN_INTEREST_CHART_PATH.write_text("\\n".join(parts), encoding="utf-8")
+
     rubik = derivatives.get("rubik", {})
     def metric_text(value, suffix="", precision=2):
         return f"{float(value):+.{precision}f}{suffix}" if value is not None else "接口无数据"
@@ -73,31 +114,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         topa = row.get("top_trader_accounts_ratio")
         topp = row.get("top_trader_positions_ratio")
         lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {ratio_text(lsa)} | {ratio_text(topa)} | {ratio_text(topp)} |")
-    lines += ["", "### 衍生数据接口状态", "",
-              "| 指标 | 接口状态 | 说明 |", "|---|---|---|"]
-    api_labels = {"taker_volume":"主动买卖净量", "long_short_accounts":"多空账户比",
-                  "top_trader_accounts":"大户账户多空比", "top_trader_positions":"大户持仓多空比",
-                  "open_interest_history":"历史持仓量"}
-    for key, label in api_labels.items():
-        status = rubik.get(key, {}).get("status", "not_requested")
-        error = rubik.get(key, {}).get("error", "")
-        state = "已获取" if status == "ok" else "暂不可用"
-        data_rows = rubik.get(key, {}).get("data", [])
-        if status == "ok" and data_rows:
-            latest_row = data_rows[0]
-            if isinstance(latest_row, (list, tuple)) and latest_row:
-                latest_ts = latest_row[0]
-            elif isinstance(latest_row, dict):
-                latest_ts = latest_row.get("ts")
-            else:
-                latest_ts = None
-            detail = f"返回 {len(data_rows)} 条；最新时间戳 {latest_ts}" if latest_ts is not None else f"返回 {len(data_rows)} 条历史记录"
-        elif status == "ok":
-            detail = "接口请求成功，但返回空数组"
-        else:
-            detail = error[:100] or "本次未成功获取"
-        lines.append(f"| {label} | {state} | {detail} |")
-    lines.append("")
+    lines += ["", "![各粒度持仓量变化对比](data/report/open_interest_change.svg)", ""]
     usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
     joint = []
     funding_changes = []
@@ -190,4 +207,5 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
 def write_report(*args: Any, **kwargs: Any) -> str:
     content = render_report(*args, **kwargs)
     REPORT_PATH.write_text(content, encoding="utf-8")
+    _write_open_interest_chart(kwargs.get("derivatives_windows") or (args[4] if len(args) > 4 else {}) or {})
     return content
