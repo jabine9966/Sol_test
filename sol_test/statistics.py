@@ -17,8 +17,10 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
                record.get("timeframe", "unknown"), record.get("signal_role", "ENTRY"),
                record.get("direction", "unknown"))
         groups[key].append(record)
+    plugin_names: dict[str, str] = {}
     for plugin in plugins or []:
         meta = plugin.metadata
+        plugin_names[meta.strategy_id] = meta.name
         for direction in meta.directions:
             groups.setdefault((meta.strategy_id, meta.version, meta.timeframe, "ENTRY", direction), [])
     result: list[dict[str, Any]] = []
@@ -37,7 +39,7 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
         settled = tp + sl + entry_expired + outcome_expired
         trigger_denominator = triggered + entry_expired
         result.append({
-            "strategy_id": strategy_id, "version": version, "timeframe": timeframe,
+            "strategy_id": strategy_id, "name": plugin_names.get(strategy_id, strategy_id), "version": version, "timeframe": timeframe,
             "role": role, "direction": direction, "signals": total,
             "entry_triggered": triggered,
             "entry_trigger_rate": triggered / trigger_denominator if trigger_denominator else None,
