@@ -53,7 +53,8 @@ class SignalMonitor:
             if result is None:
                 return None
             if isinstance(result, tuple):
-                return bool(result[0]), (float(result[1]) if result[1] is not None else None)
+                fill_price = result[1] if result[1] is not None else rule.get("trigger_price", candle["close"])
+                return bool(result[0]), float(fill_price)
             return bool(result), float(rule.get("trigger_price", candle["close"]))
         return None
 
@@ -152,6 +153,7 @@ class SignalMonitor:
                                         "ENTRY_EXPIRED", outcome="ENTRY_EXPIRED", outcome_timestamp_ms=deadline)
                         counts["entry_expired"] += 1
                         break
+                    error_note = None
                     try:
                         evaluated = self._entry_hit(record, candle,
                             (entry_evaluators or {}).get(record.get("strategy_id")),
@@ -162,7 +164,7 @@ class SignalMonitor:
                     if evaluated is None:
                         self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
                                         "ENTRY_RULE_NOT_EVALUABLE", outcome="DATA_UNAVAILABLE",
-                                        outcome_timestamp_ms=ts, monitor_error=locals().get("error_note"))
+                                        outcome_timestamp_ms=ts, monitor_error=error_note)
                         counts["data_unavailable"] += 1
                         break
                     hit, entry_px = evaluated
