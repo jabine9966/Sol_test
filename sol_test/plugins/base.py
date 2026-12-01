@@ -33,6 +33,7 @@ class StrategySignal:
     evaluation_deadline_ms: int
     snapshot: dict[str, Any]
     signal_key: str
+    signal_role: str = "ENTRY"
 
 class StrategyPlugin(ABC):
     metadata: StrategyMetadata
