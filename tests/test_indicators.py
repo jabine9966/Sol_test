@@ -46,3 +46,24 @@ def test_okx_derivatives_failures_are_reported(monkeypatch):
     result=sol_engine.fetch_derivatives("SOLUSDT")
     assert len(result)==6
     assert all("error" in val for val in result.values())
+
+
+def test_okx_derivatives_endpoint_paths_and_required_params(monkeypatch):
+    captured=[]
+    def mock_api(path,params,attempts=2):
+        captured.append((path,params,attempts))
+        return [{"mock":"data"}]
+    monkeypatch.setattr(sol_engine,"api_get",mock_api)
+    result=sol_engine.fetch_derivatives("SOLUSDT")
+    assert len(result)==6
+    expected={
+        "funding":("/api/v5/public/funding-rate",{"instId":"SOL-USDT-SWAP"}),
+        "open_interest":("/api/v5/public/open-interest",{"instId":"SOL-USDT-SWAP","instType":"SWAP"}),
+        "taker_volume":("/api/v5/rubik/stat/taker-volume",{"ccy":"SOL","instType":"CONTRACTS","period":"5m"}),
+        "global_long_short":("/api/v5/rubik/stat/contracts/long-short-account-ratio",{"ccy":"SOL","period":"5m"}),
+        "top_trader_position_ratio":("/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader",{"instId":"SOL-USDT-SWAP","period":"5m"}),
+        "oi_history":("/api/v5/rubik/stat/contracts/open-interest-volume",{"ccy":"SOL","instType":"SWAP","period":"5m"}),
+    }
+    for key,(path,params) in expected.items():
+        assert result[key]==[{"mock":"data"}]
+        assert (path,params,2) in captured

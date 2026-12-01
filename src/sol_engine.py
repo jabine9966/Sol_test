@@ -66,6 +66,7 @@ def fetch_klines(symbol="SOLUSDT", interval="15m", limit=300):
     return df
 
 def fetch_derivatives(symbol="SOLUSDT"):
+    """Fetch six public OKX derivatives statistics endpoints; each is isolated so partial results survive."""
     inst_id=normalize_symbol(symbol)
     ccy=inst_id.split("-")[0]
     endpoint_params={
@@ -78,9 +79,13 @@ def fetch_derivatives(symbol="SOLUSDT"):
     }
     out={}
     for key,(path,params) in endpoint_params.items():
-        try: out[key]=api_get(path,params,attempts=1)
-        except Exception as exc: out[key]={"error":str(exc)}
+        try:
+            data=api_get(path,params,attempts=2)
+            out[key]=data if data is not None else []
+        except Exception as exc:
+            out[key]={"error":str(exc)}
     return out
+
 
 def indicators(df):
     d=df.copy()

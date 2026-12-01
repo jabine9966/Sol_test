@@ -46,9 +46,17 @@ def run():
         else: lines.append(f"|{tf}|{x.get('close',float('nan')):.4f}|{x.get('bias','—')}|{x.get('bull_score','—')}|{x.get('rsi14','—')}|{x.get('adx','—')}|{x.get('macd_hist','—')}|")
     lines += ["","## 衍生品接口检查"]
     for key,val in report["derivatives"].items():
-        status="请求失败" if isinstance(val,dict) and "error" in val else "已取得响应"
+        if isinstance(val,dict) and "error" in val:
+            status="请求失败"
+        elif val is None or val==[]:
+            status="请求成功，但无数据"
+        else:
+            status="请求成功"
         lines.append(f"- {key}: {status}")
-        if isinstance(val,dict) and "error" in val: lines.append(f"  - 错误详情: {val['error']}")
+        if isinstance(val,dict) and "error" in val:
+            lines.append(f"  - 错误详情: {val['error']}")
+        elif isinstance(val,list) and val:
+            lines.append(f"  - 最新响应样本: {json.dumps(val[0],ensure_ascii=False)[:240]}")
     lines += ["","## 运行诊断"]+[f"- {w}" for w in report["warnings"]]
     if report["diagnostics"]: lines += ["","### API错误明细"]+[f"- {d}" for d in report["diagnostics"]]
     lines += ["","## 图表","多周期趋势图见附件 multi_tf_chart.png。" if frames else "本次未生成行情图；详见 API 错误明细及 output/diagnostic.txt。","","## 当前版本边界","- 当前版本完成 OKX 数据获取、指标摘要、多周期图表。","- OKX K线不包含 Binance 的 taker-buy 字段；taker-volume 使用独立衍生接口尝试获取。","- 入场观察区、15分钟收盘确认、止盈止损和信号回测尚未实现。","- Supertrend及DMI/ADX计算需与独立实现进一步核验。"]
