@@ -73,7 +73,19 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         topa = row.get("top_trader_accounts_ratio")
         topp = row.get("top_trader_positions_ratio")
         lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {ratio_text(lsa)} | {ratio_text(topa)} | {ratio_text(topp)} |")
-        usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
+        lines += ["", "### 衍生数据接口状态", "",
+              "| 指标 | 接口状态 | 说明 |", "|---|---|---|"]
+    api_labels = {"taker_volume":"主动买卖净量", "long_short_accounts":"多空账户比",
+                  "top_trader_accounts":"大户账户多空比", "top_trader_positions":"大户持仓多空比",
+                  "open_interest_history":"历史持仓量"}
+    for key, label in api_labels.items():
+        status = rubik.get(key, {}).get("status", "not_requested")
+        error = rubik.get(key, {}).get("error", "")
+        state = "已获取" if status == "ok" else "暂不可用"
+        detail = "正常返回历史序列" if status == "ok" else error[:100] or "本次未成功获取"
+        lines.append(f"| {label} | {state} | {detail} |")
+    lines.append("")
+    usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
     joint = []
     funding_changes = []
     for row in usable_windows:
