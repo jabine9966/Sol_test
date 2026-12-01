@@ -249,7 +249,7 @@ class OKXCollector:
         common = {"period": "5m"}
         datasets = {
             "taker_volume": self.fetch_rubik_series("taker_volume", "/api/v5/rubik/stat/taker-volume-contract",
-                {"instId": INSTRUMENT_ID, **common}, refresh),
+                {"instId": INSTRUMENT_ID, "unit": "2", **common}, refresh),
             "long_short_accounts": self.fetch_rubik_series("long_short_accounts", "/api/v5/rubik/stat/contracts/long-short-account-ratio-contract",
                 {"instId": INSTRUMENT_ID, **common}, refresh),
             "top_trader_accounts": self.fetch_rubik_series("top_trader_accounts", "/api/v5/rubik/stat/contracts/long-short-account-ratio-contract-top-trader",
