@@ -1,7 +1,8 @@
-"""5-minute monitor for entry triggers and independent TP/SL outcomes.
+"""5-minute signal monitor for entry and TP/SL signal roles.
 
-The monitor is intentionally conservative. Unsupported trigger rules, gaps in
-5-minute candles, and same-candle TP/SL ambiguity are not silently resolved.
+Entry signals: one-hour validity; once entered, TP/SL outcomes are monitored for
+four hours. Independent TP or SL signals: four-hour validity. Expiry is not a
+win/loss. Missing bars and same-bar paired TP/SL ambiguity fail closed.
 """
 from __future__ import annotations
 from typing import Any
@@ -52,31 +53,85 @@ class SignalMonitor:
             return float(candle["high"]) >= tp, float(candle["low"]) <= sl
         return float(candle["low"]) <= tp, float(candle["high"]) >= sl
 
+    @staticmethod
+    def _standalone_role_hit(record: dict[str, Any], candle: dict[str, Any]) -> bool:
+        role, direction = record["signal_role"], record["direction"]
+        rule = record.get("entry_rule") or {}
+        target = rule.get("trigger_price")
+        if target is None:
+            target = record.get("take_profit") if role == "TP" else record.get("stop_loss")
+        if target is None:
+            return False
+        target = float(target)
+        if role == "TP":
+            return float(candle["high"]) >= target if direction == "LONG" else float(candle["low"]) <= target
+        return float(candle["low"]) <= target if direction == "LONG" else float(candle["high"]) >= target
+
     def process(self, five_minute_candles: list[dict[str, Any]]) -> dict[str, int]:
         candles = sorted((c for c in five_minute_candles if c.get("confirmed")),
                          key=lambda c: int(c["ts"]))
         counts = {"entry_triggered": 0, "tp": 0, "sl": 0, "entry_expired": 0,
                   "outcome_expired": 0, "ambiguous": 0, "data_unavailable": 0}
+        if not candles:
+            return counts
+        first_ts, latest_ts = int(candles[0]["ts"]), int(candles[-1]["ts"])
         for signal_id, record in list(self.ledger.records.items()):
             status = record.get("status")
             if status in TERMINAL:
                 continue
+            signal_ts = int(record["signal_timestamp_ms"])
             last_ts = record.get("last_monitor_ts")
-            relevant = [c for c in candles if int(c["ts"]) >= int(record["signal_timestamp_ms"])
+            # If the signal's monitoring window predates available 5m history,
+            # it cannot be retrospectively classified as expired or successful.
+            if last_ts is None and signal_ts < first_ts - FIVE_MIN_MS:
+                self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
+                                "MONITOR_HISTORY_MISSING", outcome="DATA_UNAVAILABLE",
+                                outcome_timestamp_ms=first_ts)
+                counts["data_unavailable"] += 1
+                continue
+            relevant = [c for c in candles if int(c["ts"]) >= signal_ts
                         and (last_ts is None or int(c["ts"]) > int(last_ts))]
             if not relevant:
                 continue
+            if last_ts is None and int(relevant[0]["ts"]) > signal_ts + FIVE_MIN_MS:
+                self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
+                                "MONITOR_START_GAP", outcome="DATA_UNAVAILABLE",
+                                outcome_timestamp_ms=int(relevant[0]["ts"]))
+                counts["data_unavailable"] += 1
+                continue
+            role = record.get("signal_role", "ENTRY")
             for candle in relevant:
-                ts = int(candle["ts"])
-                candle_end = ts + FIVE_MIN_MS
-                # Detect gaps only after monitoring has started (avoid falsely
-                # requiring candles before signal creation).
+                ts, candle_end = int(candle["ts"]), int(candle["ts"]) + FIVE_MIN_MS
                 if last_ts is not None and ts - int(last_ts) > FIVE_MIN_MS:
                     self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
                                     "DATA_GAP", outcome="DATA_UNAVAILABLE", outcome_timestamp_ms=ts)
                     counts["data_unavailable"] += 1
                     break
-                if status == SignalStatus.WAITING_ENTRY:
+                # Independently generated TP and SL signals use a 4-hour window.
+                if role in {"TP", "SL"} and status == SignalStatus.WAITING_ENTRY.value:
+                    deadline = int(record["entry_deadline_ms"])
+                    if ts >= deadline:
+                        self._transition(record, signal_id, SignalStatus.OUTCOME_EXPIRED.value,
+                                        "ROLE_SIGNAL_EXPIRED", outcome="OUTCOME_EXPIRED",
+                                        outcome_timestamp_ms=deadline)
+                        counts["outcome_expired"] += 1
+                        break
+                    hit = self._standalone_role_hit(record, candle)
+                    record["last_monitor_ts"] = ts
+                    if hit:
+                        new_status = SignalStatus.TP_HIT.value if role == "TP" else SignalStatus.SL_HIT.value
+                        outcome = role
+                        event = "TP_SIGNAL_TRIGGERED" if role == "TP" else "SL_SIGNAL_TRIGGERED"
+                        self._transition(record, signal_id, new_status, event, outcome=outcome,
+                                        outcome_timestamp_ms=candle_end,
+                                        outcome_price=float(record.get("entry_rule", {}).get("trigger_price",
+                                            record.get("take_profit" if role == "TP" else "stop_loss"))))
+                        counts["tp" if role == "TP" else "sl"] += 1
+                        break
+                    self.ledger.save()
+                    last_ts = ts
+                    continue
+                if status == SignalStatus.WAITING_ENTRY.value:
                     deadline = int(record["entry_deadline_ms"])
                     if ts >= deadline:
                         self._transition(record, signal_id, SignalStatus.ENTRY_EXPIRED.value,
@@ -103,7 +158,7 @@ class SignalMonitor:
                                                 "timestamp_ms": entry_ts, "entry_price": entry_px})
                         counts["entry_triggered"] += 1
                         # OHLC cannot establish whether exits happened after entry
-                        # in the same 5m candle. Mark ambiguous if either level touched.
+                        # in this same 5m candle. Any exit touch is marked ambiguous.
                         tp_hit, sl_hit = self._exit_hits(record, candle)
                         if tp_hit or sl_hit:
                             self._transition(record, signal_id, SignalStatus.AMBIGUOUS.value,
@@ -161,7 +216,6 @@ class SignalMonitor:
                     self.ledger.save()
                     last_ts = ts
                     continue
-                # If the record is in an unknown non-terminal state, fail closed.
                 self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
                                 "UNKNOWN_SIGNAL_STATE", outcome="DATA_UNAVAILABLE",
                                 outcome_timestamp_ms=ts)
