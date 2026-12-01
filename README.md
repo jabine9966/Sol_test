@@ -81,7 +81,7 @@ Every run replaces the report below, including inline charts and accumulated sig
 ## Scope
 - Public OKX API; no key.
 - Closed candles: 4h, 2h, 1h, 30m, 15m.
-- Ichimoku, MA, EMA, Supertrend, RSI, DMI/ADX, MACD.
+- Ichimoku, MA20/60/120, EMA, Supertrend, RSI, DMI/ADX, MACD, Bollinger Bands (20, 2).
 - Funding, OI, taker volume, global/top-trader L/S ratios, OI history.
 - Signal filter: 3/4 core TF alignment + 15M close confirmation + 2/3 derivatives votes.
 - Entry at confirmed close, SL=1.2xATR10, TP1=1.5R, TP2=2.5R, 4h expiry.

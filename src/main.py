@@ -44,14 +44,14 @@ def run():
         if len(frames)==1:axes=[axes]
         for a,(tf,df) in zip(axes,frames.items()):
             d=indicators(df);a.plot(d.open_time,d.close,label="Close")
-            for c in ("ema9","ema21","ema55","kijun"):a.plot(d.open_time,d[c],label=c.upper(),linewidth=.8)
-            a.set_title(f"{tf} | {d.close.iloc[-1]:.3f} | bull {report['timeframes'][tf].get('bull_score')}/8");a.legend(ncol=5,fontsize=8);a.grid(alpha=.2)
+            for c in ("ema9","ema21","ema55","kijun","ma20","ma60"):a.plot(d.open_time,d[c],label=c.upper(),linewidth=.8)\n            a.plot(d.open_time,d.bb_upper,label="BB Upper",linewidth=.8,linestyle="--");a.plot(d.open_time,d.bb_mid,label="BB Mid",linewidth=.8,linestyle=":");a.plot(d.open_time,d.bb_lower,label="BB Lower",linewidth=.8,linestyle="--");a.fill_between(d.open_time,d.bb_lower,d.bb_upper,alpha=.08)
+            a.set_title(f"{tf} | {d.close.iloc[-1]:.3f} | bull {report['timeframes'][tf].get('bull_score')}/8");a.legend(ncol=4,fontsize=7);a.grid(alpha=.2)
         fig.savefig(OUT/"multi_tf_chart.png",dpi=135);fig.savefig(ASSETS/"multi_tf_latest.png",dpi=135);plt.close(fig)
     if report["derivatives"]:chart_derivatives(report["derivatives"],OUT/"derivatives_dashboard.png");chart_derivatives(report["derivatives"],ASSETS/"derivatives_latest.png")
-    L=["# SOLUSDT 七指标协同 V2.0 — OKX 自动报告",f"北京时间：{tm}",f"数据源：OKX 永续（{SYMBOL}）","状态："+("成功" if report["status"]=="ok" else "行情数据失败"),"","> 仅研究，不自动交易；仅采用已收盘K线。","","## 多周期概览","|周期|收盘价|偏向|多分/8|RSI|ADX|MACD柱|","|---|---:|---|---:|---:|---:|---:|"]
+    L=["# SOLUSDT 七指标协同 V2.0 — OKX 自动报告",f"北京时间：{tm}",f"数据源：OKX 永续（{SYMBOL}）","状态："+("成功" if report["status"]=="ok" else "行情数据失败"),"","> 仅研究，不自动交易；仅采用已收盘K线。","","## 多周期概览","|周期|收盘价|偏向|多分/8|RSI|ADX|MACD柱|MA20|MA60|BB上轨|BB中轨|BB下轨|","|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in TIMEFRAMES:
         x=report["timeframes"].get(tf,{})
-        L.append(f"|{tf}|{x.get('close',0):.4f}|{x.get('bias','接口错误')}|{x.get('bull_score','—')}|{x.get('rsi14',0):.2f}|{x.get('adx',0):.2f}|{x.get('macd_hist',0):.5f}|")
+        L.append(f"|{tf}|{x.get('close',0):.4f}|{x.get('bias','接口错误')}|{x.get('bull_score','—')}|{x.get('rsi14',0):.2f}|{x.get('adx',0):.2f}|{x.get('macd_hist',0):.5f}|{x.get('ma20',0):.4f}|{x.get('ma60',0):.4f}|{x.get('bb_upper',0):.4f}|{x.get('bb_mid',0):.4f}|{x.get('bb_lower',0):.4f}|")
     L+=["","## 衍生数据接口","|数据项|状态|","|---|---|"]
     for k,v in report["derivatives"].items():L.append(f"|{k}|{'失败' if isinstance(v,dict) and 'error' in v else '成功' if v else '无数据'}|")
     L+=["","## 图表","![多周期技术分析](docs/report-assets/multi_tf_latest.png)","","![衍生数据仪表盘](docs/report-assets/derivatives_latest.png)","","## 交易指令"]

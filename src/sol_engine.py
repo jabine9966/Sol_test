@@ -94,7 +94,7 @@ def indicators(df):
     d["kijun"]=(h.rolling(26).max()+l.rolling(26).min())/2
     d["span_a"]=(d.tenkan+d.kijun)/2
     d["span_b"]=(h.rolling(52).max()+l.rolling(52).min())/2
-    for n in (20,60,120): d[f"ma{n}"]=c.rolling(n).mean()
+    for n in (20,60,120): d[f"ma{n}"]=c.rolling(n).mean()\n    d["bb_mid"]=c.rolling(20).mean()\n    d["bb_std"]=c.rolling(20).std(ddof=0)\n    d["bb_upper"]=d.bb_mid+2*d.bb_std\n    d["bb_lower"]=d.bb_mid-2*d.bb_std
     for n in (9,21,55): d[f"ema{n}"]=c.ewm(span=n,adjust=False).mean()
     tr=pd.concat([h-l,(h-c.shift()).abs(),(l-c.shift()).abs()],axis=1).max(axis=1)
     atr10=tr.ewm(alpha=1/10,adjust=False,min_periods=10).mean()
@@ -136,7 +136,7 @@ def summarize(df):
     d=indicators(df)
     if d.empty: raise DataError("No completed candles available")
     row=d.iloc[-1]
-    fields=["close","tenkan","kijun","span_a","span_b","ma20","ma60","ma120","ema9","ema21","ema55","supertrend","supertrend_dir","rsi14","plus_di","minus_di","adx","macd","macd_signal","macd_hist"]
+    fields=["close","tenkan","kijun","span_a","span_b","ma20","ma60","ma120","bb_mid","bb_upper","bb_lower","ema9","ema21","ema55","supertrend","supertrend_dir","rsi14","plus_di","minus_di","adx","macd","macd_signal","macd_hist"]
     summary={k:(None if pd.isna(row[k]) else float(row[k])) for k in fields}
     checks=[
         row.close>row.kijun if pd.notna(row.kijun) else False,
