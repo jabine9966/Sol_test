@@ -160,10 +160,10 @@ class OKXCollector:
             last_ts = int(cached[-1]["ts"]) if cached else 0
             if last_ts:
                 rows = self._request("/api/v5/market/candles", {
-                    "instId": INSTRUMENT_ID, "bar": timeframe, "before": str(last_ts),
+                    "instId": INSTRUMENT_ID, "bar": timeframe, "before": str(last_ts - 1),
                     "limit": str(COLLECTOR.candle_limit)
                 }, bucket="market-candles-ip", min_interval=COLLECTOR.candle_min_interval_seconds)
-                newer = [c for c in self._normalize_candles(rows) if int(c["ts"]) > last_ts]
+                newer = [c for c in self._normalize_candles(rows) if int(c["ts"]) >= last_ts]
                 if newer:
                     merged = {int(c["ts"]): c for c in cached}
                     merged.update({int(c["ts"]): c for c in newer})
