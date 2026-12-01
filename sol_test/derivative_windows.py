@@ -77,7 +77,7 @@ def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]
         row["taker_net_volume"]=buy-sell if buy is not None and sell is not None else None
         b0=_num(taker_ref or {},"buyVol","buyVolume","buy"); s0=_num(taker_ref or {},"sellVol","sellVolume","sell")
         net0=b0-s0 if b0 is not None and s0 is not None else None
-        row["taker_net_change_pct"]=(row["taker_net_volume"]/abs(net0)-1)*100 if row["taker_net_volume"] is not None and net0 not in (None,0) else None
+        row["taker_net_change_pct"]=(abs(row["taker_net_volume"])/abs(net0)-1)*100 if row["taker_net_volume"] is not None and net0 not in (None,0) else None
         for metric, dataset in (("long_short_accounts","long_short_accounts"),("top_trader_accounts","top_trader_accounts"),("top_trader_positions","top_trader_positions")):
             keys={"long_short_accounts":("ratio",),"top_trader_accounts":("longShortAcctRatio",),"top_trader_positions":("longShortPosRatio",)}[dataset]
             current,pct=_metric_change(series.get(dataset,[]),keys,now-duration,TOLERANCE_MS[tf],now)
