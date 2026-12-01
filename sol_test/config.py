@@ -16,7 +16,9 @@ BASE_URL = "https://www.okx.com"
 
 @dataclass(frozen=True)
 class CollectorSettings:
-    # Deliberately conservative, well below official endpoint limits.
+    # Official public limits are endpoint-specific/IP-based:
+    # candles 40 requests/2s; ticker 20/2s; funding 10/2s; open interest 20/2s.
+    # These settings deliberately pace far below the documented ceilings.
     global_min_interval_seconds: float = 1.2
     candle_min_interval_seconds: float = 1.5
     funding_min_interval_seconds: float = 2.5
