@@ -1,8 +1,8 @@
 """Signal lifecycle primitives and append-only event log.
 
-Entry signal validity is one hour. TP/SL signal observation windows are four
-hours. Expiry is a separate outcome and must not be counted as a win/loss.
-Each strategy/direction retains its own records and duplicate-key namespace.
+Entry signals expire after one hour. Once entry is triggered, TP/SL monitoring
+runs for four hours. Expiry is a separate outcome and not a win/loss. Strategy
+and direction namespaces are isolated.
 """
 from __future__ import annotations
 from dataclasses import dataclass, asdict
@@ -24,7 +24,8 @@ class SignalStatus(str, Enum):
     IN_POSITION = "IN_POSITION"
     TP_HIT = "TP_HIT"
     SL_HIT = "SL_HIT"
-    EXPIRED = "EXPIRED"
+    ENTRY_EXPIRED = "ENTRY_EXPIRED"
+    OUTCOME_EXPIRED = "OUTCOME_EXPIRED"
     DATA_UNAVAILABLE = "DATA_UNAVAILABLE"
     AMBIGUOUS = "AMBIGUOUS"
 
@@ -36,13 +37,14 @@ class SignalRecord:
     timeframe: str
     direction: str
     signal_type: str
+    signal_role: str
     signal_timestamp_ms: int
     signal_price: float
     entry_rule: dict[str, Any]
     entry_deadline_ms: int
     take_profit: float
     stop_loss: float
-    evaluation_deadline_ms: int
+    evaluation_deadline_ms: int | None
     snapshot: dict[str, Any]
     dedupe_key: str
     dedupe_until_ms: int
@@ -52,9 +54,10 @@ class SignalRecord:
     outcome_timestamp_ms: int | None = None
     outcome_price: float | None = None
     outcome: str | None = None
+    last_monitor_ts: int | None = None
 
 class SignalLedger:
-    """JSON state ledger plus append-only event file; suitable for local MVP."""
+    """JSON signal ledger and append-only event log; local MVP persistence."""
     def __init__(self) -> None:
         ensure_dirs()
         self.records_path = SIGNAL_STATE_DIR / "signal_ledger.json"
@@ -77,31 +80,39 @@ class SignalLedger:
             f.write(json.dumps(event, ensure_ascii=False) + "\n")
 
     @staticmethod
-    def _dedupe_duration(signal_type: str) -> int:
-        normalized = signal_type.upper()
-        return ENTRY_VALIDITY_MS if "ENTRY" in normalized or "SIGNAL" in normalized else TP_SL_VALIDITY_MS
+    def _dedupe_duration(role: str) -> int:
+        return ENTRY_VALIDITY_MS if role.upper() == "ENTRY" else TP_SL_VALIDITY_MS
 
     def register(self, signal: StrategySignal) -> tuple[bool, str]:
-        # Strategy, version, timeframe, signal class, direction and key isolate duplicates.
+        role = signal.signal_role.upper()
+        if role not in {"ENTRY", "TP", "SL"}:
+            return False, "unsupported_signal_role"
+        if signal.direction.upper() not in {"LONG", "SHORT"}:
+            return False, "unsupported_direction"
+        if signal.timeframe not in {"15m", "30m"}:
+            return False, "unsupported_strategy_timeframe"
+        # Core, not plugins, fixes the validity horizon.
+        entry_deadline = signal.signal_timestamp_ms + ENTRY_VALIDITY_MS if role == "ENTRY" else signal.entry_deadline_ms
+        dedupe_until = signal.signal_timestamp_ms + self._dedupe_duration(role)
         namespace = "|".join((signal.strategy_id, signal.strategy_version, signal.timeframe,
-                             signal.signal_type, signal.direction, signal.signal_key))
-        dedupe_until = signal.signal_timestamp_ms + self._dedupe_duration(signal.signal_type)
+                             role, signal.signal_type, signal.direction.upper(), signal.signal_key))
         for item in self.records.values():
             if item.get("dedupe_key") == namespace and signal.signal_timestamp_ms <= int(item.get("dedupe_until_ms", 0)):
                 return False, "duplicate_within_signal_validity"
         record = SignalRecord(
-            signal_id=f"{signal.strategy_id}-{signal.signal_timestamp_ms}-{signal.direction}-{signal.signal_key}",
+            signal_id=f"{signal.strategy_id}-{signal.signal_timestamp_ms}-{signal.direction.upper()}-{signal.signal_key}",
             strategy_id=signal.strategy_id, strategy_version=signal.strategy_version,
-            timeframe=signal.timeframe, direction=signal.direction, signal_type=signal.signal_type,
-            signal_timestamp_ms=signal.signal_timestamp_ms, signal_price=signal.signal_price,
-            entry_rule=signal.entry_rule, entry_deadline_ms=signal.entry_deadline_ms,
+            timeframe=signal.timeframe, direction=signal.direction.upper(), signal_type=signal.signal_type,
+            signal_role=role, signal_timestamp_ms=signal.signal_timestamp_ms, signal_price=signal.signal_price,
+            entry_rule=signal.entry_rule, entry_deadline_ms=entry_deadline,
             take_profit=signal.take_profit, stop_loss=signal.stop_loss,
-            evaluation_deadline_ms=signal.evaluation_deadline_ms, snapshot=signal.snapshot,
-            dedupe_key=namespace, dedupe_until_ms=dedupe_until)
+            evaluation_deadline_ms=None if role == "ENTRY" else signal.evaluation_deadline_ms,
+            snapshot=signal.snapshot, dedupe_key=namespace, dedupe_until_ms=dedupe_until)
         if record.signal_id in self.records:
             return False, "duplicate_signal_id"
         self.records[record.signal_id] = asdict(record)
         self.save()
         self.append_event({"event": "SIGNAL_REGISTERED", "signal_id": record.signal_id,
-                          "timestamp_ms": int(time.time() * 1000), "status": record.status})
+                          "timestamp_ms": int(time.time() * 1000), "status": record.status,
+                          "strategy_id": record.strategy_id, "direction": record.direction})
         return True, record.signal_id
