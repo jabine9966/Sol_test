@@ -99,7 +99,10 @@ class SignalLedger:
             sl_price = float(signal.stop_loss)
             entry_rule = signal.entry_rule or {}
             rule_type = entry_rule.get("type", "price_touch")
-            trigger_price = float(entry_rule.get("trigger_price", signal_price))
+            raw_trigger = entry_rule.get("trigger_price")
+            if raw_trigger is None:
+                raw_trigger = signal_price if role == "ENTRY" else (tp_price if role == "TP" else sl_price)
+            trigger_price = float(raw_trigger)
             if min(signal_price, tp_price, sl_price, trigger_price) <= 0:
                 return False, "non_positive_price"
             if role == "ENTRY":
