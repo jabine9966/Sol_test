@@ -14,7 +14,7 @@ def fake_data(n=300):
 def test_indicator_columns_and_ranges():
     data=indicators(fake_data())
     expected=["tenkan","kijun","span_a","span_b","ma20","ma60","ma120","bb_mid","bb_upper","bb_lower","ema9","ema21","ema55","supertrend","rsi14","plus_di","minus_di","adx","macd","macd_signal","macd_hist"]
-    assert (data.bb_upper>=data.bb_mid).dropna().all() and (data.bb_mid>=data.bb_lower).dropna().all()
+    bands=data[["bb_upper","bb_mid","bb_lower"]].dropna()\n    assert (bands.bb_upper>=bands.bb_mid).all() and (bands.bb_mid>=bands.bb_lower).all()
     assert all(c in data.columns for c in expected)
     assert data.rsi14.dropna().between(0,100).all()
     assert data.ma120.notna().any()
