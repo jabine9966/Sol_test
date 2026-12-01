@@ -71,9 +71,9 @@ def fetch_derivatives(symbol="SOLUSDT"):
     endpoint_params={
         "funding":("/api/v5/public/funding-rate",{"instId":inst_id}),
         "open_interest":("/api/v5/public/open-interest",{"instId":inst_id,"instType":"SWAP"}),
-        "taker_volume":("/api/v5/rubik/stat/taker-volume",{"ccy":ccy,"period":"5m"}),
+        "taker_volume":("/api/v5/rubik/stat/taker-volume",{"ccy":ccy,"instType":"CONTRACTS","period":"5m"}),
         "global_long_short":("/api/v5/rubik/stat/contracts/long-short-account-ratio",{"ccy":ccy,"period":"5m"}),
-        "top_trader_position_ratio":("/api/v5/rubik/stat/contracts/long-short-position-ratio",{"ccy":ccy,"period":"5m"}),
+        "top_trader_position_ratio":("/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader",{"instId":inst_id,"period":"5m"}),
         "oi_history":("/api/v5/rubik/stat/contracts/open-interest-volume",{"ccy":ccy,"instType":"SWAP","period":"5m"}),
     }
     out={}
