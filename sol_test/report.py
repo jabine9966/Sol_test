@@ -41,19 +41,6 @@ def _price(value: Any) -> str:
     except (TypeError, ValueError):
         return str(value)
 
-def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
-                 strategy_stats: list[dict[str, Any]] | None = None,
-                 run_status: dict[str, Any] | None = None,
-                 derivatives_windows: dict[str, dict[str, Any]] | None = None,
-                 strategy_market_states: list[dict[str, Any]] | None = None,
-                 active_signals: list[dict[str, Any]] | None = None) -> str:
-    now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
-    windows = derivatives_windows or {}
-    lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
-             "## 一、衍生数据变化与市场综述", "",
-             "衍生指标优先使用 OKX 历史数据接口按时间窗口对齐；不再以本地15分钟采样点是否命中作为主要数据来源。", "",
-             "### 多粒度衍生数据变化", "",
-             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量(USDT) | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
 def _write_open_interest_chart(windows: dict[str, dict[str, Any]]) -> None:
     """Write a GitHub-renderable SVG comparison of OI percentage changes."""
     labels = ("5m", "15m", "30m", "1H", "2H")
@@ -95,6 +82,19 @@ def _write_open_interest_chart(windows: dict[str, dict[str, Any]]) -> None:
     OPEN_INTEREST_CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
     OPEN_INTEREST_CHART_PATH.write_text("\\n".join(parts), encoding="utf-8")
 
+def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
+                 strategy_stats: list[dict[str, Any]] | None = None,
+                 run_status: dict[str, Any] | None = None,
+                 derivatives_windows: dict[str, dict[str, Any]] | None = None,
+                 strategy_market_states: list[dict[str, Any]] | None = None,
+                 active_signals: list[dict[str, Any]] | None = None) -> str:
+    now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
+    windows = derivatives_windows or {}
+    lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
+             "## 一、衍生数据变化与市场综述", "",
+             "衍生指标优先使用 OKX 历史数据接口按时间窗口对齐；不再以本地15分钟采样点是否命中作为主要数据来源。", "",
+             "### 多粒度衍生数据变化", "",
+             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 | 主动买卖净量(USDT) | 多空账户比 | 大户账户比 | 大户持仓比 |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     rubik = derivatives.get("rubik", {})
     def metric_text(value, suffix="", precision=2):
         return f"{float(value):+.{precision}f}{suffix}" if value is not None else "接口无数据"
