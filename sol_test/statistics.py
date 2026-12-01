@@ -17,7 +17,6 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
                record.get("timeframe", "unknown"), record.get("signal_role", "ENTRY"),
                record.get("direction", "unknown"))
         groups[key].append(record)
-    # Include enabled strategy/direction rows even before sample collection.
     for plugin in plugins or []:
         meta = plugin.metadata
         for direction in meta.directions:
@@ -35,19 +34,21 @@ def calculate_statistics(records: dict[str, dict[str, Any]], plugins: list[Any] 
         pending = sum(item.get("status") not in TERMINAL for item in items)
         triggered = sum(item.get("entry_timestamp_ms") is not None for item in items)
         resolved = tp + sl
-        denominator = total - ambiguous - unavailable
+        settled = tp + sl + entry_expired + outcome_expired
+        trigger_denominator = triggered + entry_expired
         result.append({
             "strategy_id": strategy_id, "version": version, "timeframe": timeframe,
             "role": role, "direction": direction, "signals": total,
-            "entry_triggered": triggered, "entry_trigger_rate": triggered / denominator if denominator else None,
+            "entry_triggered": triggered,
+            "entry_trigger_rate": triggered / trigger_denominator if trigger_denominator else None,
             "tp": tp, "sl": sl, "entry_expired": entry_expired,
             "outcome_expired": outcome_expired, "expired": entry_expired + outcome_expired,
             "ambiguous": ambiguous, "data_unavailable": unavailable, "pending": pending,
-            "tp_probability": tp / denominator if denominator else None,
-            "sl_probability": sl / denominator if denominator else None,
-            "expired_probability": (entry_expired + outcome_expired) / denominator if denominator else None,
+            "tp_probability": tp / settled if settled else None,
+            "sl_probability": sl / settled if settled else None,
+            "expired_probability": (entry_expired + outcome_expired) / settled if settled else None,
             "win_rate": tp / resolved if resolved and role == "ENTRY" else None,
-            "resolved": resolved, "valid_sample_denominator": denominator,
+            "resolved": resolved, "settled_sample_denominator": settled,
         })
     return result
 
