@@ -1,1 +1,2 @@
 signal_id,created_bjt,closed_candle_utc,direction,entry,stop_loss,take_profit_1,take_profit_2,risk_per_unit,confirm_rule,expiry_utc,status,outcome,exit_time_utc,exit_price,bars_held,result_r
+long_20261201T022959Z,2026-12-01 10:35:02,2026-12-01T02:29:59.999000+00:00,long,73.65,73.10554144193883,74.46668783709178,75.01114639515296,0.5444585580611819,15M close/Kijun + Tenkan/Kijun同方向,2026-12-01T06:29:59.999000+00:00,OPEN,OPEN,,,,
