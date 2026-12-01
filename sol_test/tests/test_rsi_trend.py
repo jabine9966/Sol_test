@@ -21,7 +21,7 @@ class RSITrendTests(unittest.TestCase):
         self.assertEqual(len(signals), 2)
 
     def test_downward_cross_30_can_emit_both_short_signals(self):
-        signals = RSITrendPlugin("15m").evaluate(snapshot("15m", 32, 28))
+        signals = RSITrendPlugin("15m").evaluate(snapshot("15m", 55, 28))
         self.assertEqual({s.signal_type for s in signals}, {"RSI-S50", "RSI-S30"})
         for s in signals:
             self.assertEqual(s.direction, "SHORT")
@@ -36,8 +36,8 @@ class RSITrendTests(unittest.TestCase):
 
     def test_cross_level_boundary_semantics(self):
         self.assertEqual([s.signal_type for s in RSITrendPlugin("15m").evaluate(snapshot("15m", 50, 50.01))], ["RSI-L50"])
-        self.assertEqual([s.signal_type for s in RSITrendPlugin("15m").evaluate(snapshot("15m", 70, 70.01))], ["RSI-L50", "RSI-L70"])
-        self.assertEqual([s.signal_type for s in RSITrendPlugin("15m").evaluate(snapshot("15m", 30, 29.99))], ["RSI-S50", "RSI-S30"])
+        self.assertEqual([s.signal_type for s in RSITrendPlugin("15m").evaluate(snapshot("15m", 70, 70.01))], ["RSI-L70"])
+        self.assertEqual([s.signal_type for s in RSITrendPlugin("15m").evaluate(snapshot("15m", 30, 29.99))], ["RSI-S30"])
 
 if __name__ == "__main__":
     unittest.main()
