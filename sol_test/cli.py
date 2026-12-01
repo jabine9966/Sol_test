@@ -9,6 +9,10 @@ from .indicators import timeframe_summary
 from .quality import validate_snapshot
 from .report import write_report
 from .storage import cleanup_temp_files, ensure_dirs, write_json_atomic
+from .plugins.manager import PluginManager
+from .signals import SignalLedger
+from .monitor import SignalMonitor
+from .statistics import calculate_statistics, save_statistics
 
 
 def run(refresh: bool = False) -> int:
@@ -23,25 +27,50 @@ def run(refresh: bool = False) -> int:
         summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
         derivative_history = append_derivatives_sample(snapshot)
         derivative_windows = summarize_derivative_windows(derivative_history)
+
+        # Process existing signals before scanning/registering new strategy signals.
+        ledger = SignalLedger()
+        monitor_counts = SignalMonitor(ledger).process(snapshot["candles"]["5m"])
+        plugins = PluginManager()
+        plugin_load_errors = plugins.load_from_directory(__import__("pathlib").Path(__file__).resolve().parent / "strategies")
+        shared_snapshot = {"candles": snapshot["candles"], "summaries": summaries,
+                           "derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}}
+        new_signals, scan_errors = plugins.scan(shared_snapshot)
+        registered, ignored = 0, 0
+        for signal in new_signals:
+            accepted, _reason = ledger.register(signal)
+            if accepted:
+                registered += 1
+            else:
+                ignored += 1
+        statistics = calculate_statistics(ledger.records, plugins.list_enabled())
+        save_statistics(statistics)
+        note = "采集、审查与基础统计完成"
+        if quality["warnings"]:
+            note += "；数据警告：" + "；".join(quality["warnings"])
+        if plugin_load_errors or scan_errors:
+            note += f"；策略插件错误 {len(plugin_load_errors)+len(scan_errors)} 项"
+        note += f"；本次新登记信号 {registered}，重复/拒绝 {ignored}"
         write_json_atomic(TEMP_DATA_DIR / "latest_snapshot.json",
                          {"saved_at": datetime.now(timezone.utc).isoformat(), "snapshot": snapshot,
                           "summaries": summaries, "derivative_windows": derivative_windows,
-                          "quality": quality})
-        note = "采集与数据质量检查完成"
-        if quality["warnings"]:
-            note += "；" + "；".join(quality["warnings"])
-        status = {"ok": True, "note": note}
-        write_report(summaries, snapshot, strategy_stats=[], run_status=status,
+                          "quality": quality, "monitor_counts": monitor_counts,
+                          "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
+        status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
+        write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
                     derivatives_windows=derivative_windows)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
+        print(f"信号监测结果：{monitor_counts}；新登记：{registered}；重复/拒绝：{ignored}")
         print(f"临时文件清理：过期 {cleanup['expired_removed']} 个，残留临时文件 {cleanup['partial_removed']} 个")
         if quality["warnings"]:
             print("数据质量警告：" + "; ".join(quality["warnings"]))
+        if plugin_load_errors or scan_errors:
+            print("策略插件错误：" + str(plugin_load_errors + scan_errors))
         return 0
     except Exception as exc:
         status = {"ok": False, "note": f"采集/分析未完成：{type(exc).__name__}: {exc}"}
-        # Fail-safe: never publish a normal-looking summary when required data is invalid.
+        # Fail-safe: never publish a normal-looking market summary from invalid data.
         write_report({}, {}, strategy_stats=[], run_status=status)
         print(status["note"])
         print("README 已标记数据异常；本次不生成正常行情判断。")
