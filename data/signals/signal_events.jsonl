@@ -1,0 +1,1 @@
+{"event": "SIGNAL_REGISTERED", "signal_id": "rsi_trend_30m-1796135400000-SHORT-41b263a004", "timestamp_ms": 1796136189677, "status": "WAITING_ENTRY", "strategy_id": "rsi_trend_30m", "direction": "SHORT", "signal_role": "ENTRY"}

@@ -1,10 +1,10 @@
 {
-  "last_global": 1796134781.7711344,
+  "last_global": 1796136189.4618645,
   "bucket_last": {
-    "market-candles-ip": 1796134778.1708424,
-    "public-funding-ip-instrument": 1796134779.3709419,
-    "public-open-interest-ip-instrument": 1796134780.571035,
-    "market-ticker-ip": 1796134781.7711344
+    "market-candles-ip": 1796136185.8615344,
+    "public-funding-ip-instrument": 1796136187.0616422,
+    "public-open-interest-ip-instrument": 1796136188.2617552,
+    "market-ticker-ip": 1796136189.4618645
   },
   "circuit_until": 0.0
 }
