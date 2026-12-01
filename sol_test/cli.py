@@ -44,6 +44,20 @@ def run(refresh: bool = False) -> int:
                 registered += 1
             else:
                 ignored += 1
+        current_states = []
+        for plugin in plugins.list_enabled():
+            meta = plugin.metadata
+            plugin_signals = [sig for sig in new_signals if sig.strategy_id == meta.strategy_id]
+            directions = sorted({sig.direction for sig in plugin_signals})
+            direction_state = "多空同时触发" if len(directions) == 2 else (
+                "多头信号" if directions == ["LONG"] else ("空头信号" if directions == ["SHORT"] else "暂无信号"))
+            if any(err.get("strategy_id") == meta.strategy_id for err in scan_errors):
+                direction_state = "策略扫描异常"
+            current_states.append({"name": meta.name, "strategy_id": meta.strategy_id,
+                                  "timeframe": meta.timeframe, "direction_state": direction_state})
+        for err in plugin_load_errors:
+            current_states.append({"name": err.get("file", "插件加载错误"),
+                                  "timeframe": "—", "direction_state": "插件加载异常"})
         statistics = calculate_statistics(ledger.records, plugins.list_enabled())
         save_statistics(statistics)
         note = "采集、审查与基础统计完成"
@@ -59,7 +73,7 @@ def run(refresh: bool = False) -> int:
                           "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
         status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
         write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
-                    derivatives_windows=derivative_windows)
+                    derivatives_windows=derivative_windows, strategy_market_states=current_states)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
         print(f"信号监测结果：{monitor_counts}；新登记：{registered}；重复/拒绝：{ignored}")
