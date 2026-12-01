@@ -5,3 +5,4 @@
 {"event": "ENTRY_TRIGGERED", "signal_id": "rsi_trend_15m-1796137200000-LONG-5b4ece4001", "timestamp_ms": 1796137500000, "entry_price": 73.46000000000001}
 {"event": "ENTRY_TRIGGERED", "signal_id": "rsi_trend_30m-1796137200000-LONG-f8527e7d5c", "timestamp_ms": 1796137500000, "entry_price": 73.18}
 {"event": "SIGNAL_REGISTERED", "signal_id": "rsi_trend_15m-1796138100000-SHORT-5231fffbd2", "timestamp_ms": 1796138405805, "status": "WAITING_ENTRY", "strategy_id": "rsi_trend_15m", "direction": "SHORT", "signal_role": "ENTRY"}
+{"event": "ENTRY_TRIGGERED", "signal_id": "rsi_trend_15m-1796138100000-SHORT-5231fffbd2", "timestamp_ms": 1796139000000, "entry_price": 73.235}
