@@ -29,11 +29,14 @@ def run(refresh: bool = False) -> int:
         derivative_history = append_derivatives_sample(snapshot)
         derivative_windows = summarize_derivative_windows(derivative_history)
 
-        # Process existing signals before scanning/registering new strategy signals.
-        ledger = SignalLedger()
-        monitor_counts = SignalMonitor(ledger).process(snapshot["candles"]["5m"])
+        # Load monitor callbacks first, then review old signals before scanning new ones.
         plugins = PluginManager()
         plugin_load_errors = plugins.load_from_directory(Path(__file__).resolve().parent / "strategies")
+        ledger = SignalLedger()
+        monitor_counts = SignalMonitor(ledger).process(
+            snapshot["candles"]["5m"], entry_evaluators=plugins.entry_monitor_evaluators(),
+            monitor_context={"derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}})
+
         shared_snapshot = {"candles": snapshot["candles"], "summaries": summaries,
                            "derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}}
         new_signals, scan_errors = plugins.scan(shared_snapshot)
