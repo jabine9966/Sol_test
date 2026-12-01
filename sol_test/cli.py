@@ -26,8 +26,8 @@ def run(refresh: bool = False) -> int:
         quality = validate_snapshot(snapshot)
         if not quality["ok"]:
             raise RuntimeError("Data validation failed: " + "; ".join(quality["errors"]))
-        summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
         indicator_series = {tf: build_indicator_snapshot(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
+        summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, []), indicator_series[tf]) for tf in TIMEFRAMES}
         derivative_history = append_derivatives_sample(snapshot)
         derivative_windows = summarize_derivative_windows(derivative_history)
 
