@@ -82,10 +82,10 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     if not stats:
         lines += ["当前尚未注册启用的策略插件。策略开发并积累样本后，将展示多空独立信号、TP/SL/失效统计、胜率及概率。", ""]
     else:
-        lines += ["| 策略 | 版本 | 周期 | 信号角色 | 方向 | 样本 | 入场触发 | TP | SL | 失效 | TP概率 | SL概率 | 失效概率 | 胜率 | 待审 |",
+        lines += ["| 策略 | 版本 | 周期 | 信号角色 | 方向 | 样本 | 入场触发 | 触发率 | TP | SL | 入场失效 | TP/SL失效 | TP概率 | SL概率 | 失效概率 | 胜率 | 歧义 | 数据不可用 | 待审 |",
                   "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for st in stats:
-            lines.append(f"| {st.get('strategy_id','—')} | {st.get('version','—')} | {st.get('timeframe','—')} | {st.get('role','ENTRY')} | {st.get('direction','—')} | {st.get('signals',0)} | {st.get('entry_triggered',0)} | {st.get('tp',0)} | {st.get('sl',0)} | {st.get('expired',0)} | {_pct(st.get('tp_probability'))} | {_pct(st.get('sl_probability'))} | {_pct(st.get('expired_probability'))} | {_pct(st.get('win_rate'))} | {st.get('pending',0)} |")
+            lines.append(f"| {st.get('strategy_id','—')} | {st.get('version','—')} | {st.get('timeframe','—')} | {st.get('role','ENTRY')} | {st.get('direction','—')} | {st.get('signals',0)} | {st.get('entry_triggered',0)} | {_pct(st.get('entry_trigger_rate')) if st.get('role') == 'ENTRY' else '—'} | {st.get('tp',0)} | {st.get('sl',0)} | {st.get('entry_expired',0)} | {st.get('outcome_expired',0)} | {_pct(st.get('tp_probability'))} | {_pct(st.get('sl_probability'))} | {_pct(st.get('expired_probability'))} | {_pct(st.get('win_rate'))} | {st.get('ambiguous',0)} | {st.get('data_unavailable',0)} | {st.get('pending',0)} |")
         lines.append("")
     if run_status:
         state = "正常" if run_status.get("ok") else "存在异常"
