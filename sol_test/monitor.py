@@ -124,8 +124,8 @@ class SignalMonitor:
                         event = "TP_SIGNAL_TRIGGERED" if role == "TP" else "SL_SIGNAL_TRIGGERED"
                         self._transition(record, signal_id, new_status, event, outcome=outcome,
                                         outcome_timestamp_ms=candle_end,
-                                        outcome_price=float(record.get("entry_rule", {}).get("trigger_price",
-                                            record.get("take_profit" if role == "TP" else "stop_loss"))))
+                                        outcome_price=float(record.get("entry_rule", {}).get("trigger_price") or
+                                            record.get("take_profit" if role == "TP" else "stop_loss")))
                         counts["tp" if role == "TP" else "sl"] += 1
                         break
                     self.ledger.save()
