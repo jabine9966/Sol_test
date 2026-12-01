@@ -69,15 +69,19 @@ def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]
         # OKX Rubik series are timestamped, allowing historical window comparisons without local sample alignment.
         oi,oi_pct=_metric_change(series.get("open_interest_history",[]),("oiUsd","oiUSDT","oi","openInterest"),now-duration,TOLERANCE_MS[tf],now)
         row["oi_usd_current"]=oi; row["oi_usd_change_pct"]=oi_pct
-        taker_current=_nearest(series.get("taker_volume",[]),now,5*60_000)
-        taker_ref=_nearest(series.get("taker_volume",[]),now-duration,TOLERANCE_MS[tf])
-        buy=_num(taker_current or {},"buyVol","buyVolume","buy")
-        sell=_num(taker_current or {},"sellVol","sellVolume","sell")
+        taker_rows=series.get("taker_volume",[])
+        window_rows=[r for r in taker_rows if now-duration <= (_ts(r) or 0) <= now]
+        buy_values=[_num(r,"buyVol","buyVolume","buy") for r in window_rows]
+        sell_values=[_num(r,"sellVol","sellVolume","sell") for r in window_rows]
+        buy=sum(v for v in buy_values if v is not None) if window_rows and all(v is not None for v in buy_values) else None
+        sell=sum(v for v in sell_values if v is not None) if window_rows and all(v is not None for v in sell_values) else None
         row["taker_buy_volume"]=buy; row["taker_sell_volume"]=sell
         row["taker_net_volume"]=buy-sell if buy is not None and sell is not None else None
-        b0=_num(taker_ref or {},"buyVol","buyVolume","buy"); s0=_num(taker_ref or {},"sellVol","sellVolume","sell")
-        net0=b0-s0 if b0 is not None and s0 is not None else None
-        row["taker_net_change_pct"]=(abs(row["taker_net_volume"])/abs(net0)-1)*100 if row["taker_net_volume"] is not None and net0 not in (None,0) else None
+        prior_rows=[r for r in taker_rows if now-2*duration <= (_ts(r) or 0) < now-duration]
+        prior_buys=[_num(r,"buyVol","buyVolume","buy") for r in prior_rows]
+        prior_sells=[_num(r,"sellVol","sellVolume","sell") for r in prior_rows]
+        prior_net=(sum(v for v in prior_buys if v is not None)-sum(v for v in prior_sells if v is not None)) if prior_rows and all(v is not None for v in prior_buys+prior_sells) else None
+        row["taker_net_change_pct"]=(abs(row["taker_net_volume"])/abs(prior_net)-1)*100 if row["taker_net_volume"] is not None and prior_net not in (None,0) else None
         for metric, dataset in (("long_short_accounts","long_short_accounts"),("top_trader_accounts","top_trader_accounts"),("top_trader_positions","top_trader_positions")):
             keys={"long_short_accounts":("ratio",),"top_trader_accounts":("longShortAcctRatio",),"top_trader_positions":("longShortPosRatio",)}[dataset]
             current,pct=_metric_change(series.get(dataset,[]),keys,now-duration,TOLERANCE_MS[tf],now)
