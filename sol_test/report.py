@@ -142,7 +142,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     if run_status:
         state = "正常" if run_status.get("ok") else "存在异常"
         lines += [f"> 数据状态：{state}；说明：{run_status.get('note','无')}", ""]
-    lines += ["", "---", "", "## 自动运行与项目说明", "", "- 自动监测：GitHub Actions 每15分钟执行一次（北京时间每小时 :01、:16、:31、:46）。", "- 每次运行先执行单元测试；测试失败时不会启动行情采集。", "- 仅使用 OKX 公共行情接口，不需要 API Key，不包含任何交易下单功能。", "- 信号账本、事件记录、统计数据及滚动24小时衍生数据样本会跨运行保存到仓库。", "- 临时行情缓存和请求审计文件不提交；采集限速与重试保护由中央采集器统一控制。", "- 手动运行：`python -m sol_test`；单元测试：`python -m unittest discover -s sol_test/tests -v`。", ""]
+    lines += ["", "---", "", "## 自动运行与项目说明", "", "- 自动监测：GitHub Actions 每15分钟执行一次（北京时间每小时 :01、:16、:31、:46）。", "- 每次运行先执行单元测试；测试失败时不会启动行情采集。", "- 仅使用 OKX 公共行情接口，不需要 API Key，不包含任何交易下单功能。", "- 信号账本、事件记录、统计数据、滚动24小时衍生样本及采集器冷却状态会跨运行保存到仓库。", "- 临时行情缓存和请求审计文件不提交；采集限速与重试保护由中央采集器统一控制。", "- 手动运行：`python -m sol_test`；单元测试：`python -m unittest discover -s sol_test/tests -v`。", ""]
     return "\n".join(lines).rstrip() + "\n"
 def write_report(*args: Any, **kwargs: Any) -> str:
     content = render_report(*args, **kwargs)
