@@ -30,15 +30,25 @@ jobs:
           from zoneinfo import ZoneInfo
           import os
           now = datetime.now(ZoneInfo("Asia/Shanghai"))
-          minute = now.minute
-          slots = (0, 15, 30, 45)
-          slot_minute = (minute // 15) * 15
-          in_window = minute - slot_minute <= 10
-          slot = now.replace(minute=slot_minute, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M+08:00")
+          # Target slots: Beijing 00:01, 00:16, 00:31, 00:46 ...; catch up for 10 minutes.
+          candidates = []
+          for hour_offset in (-1, 0):
+              hour = now.replace(minute=0, second=0, microsecond=0)
+              if hour_offset:
+                  from datetime import timedelta
+                  hour += timedelta(hours=hour_offset)
+              for target_minute in (1, 16, 31, 46):
+                  target = hour.replace(minute=target_minute)
+                  if target <= now:
+                      candidates.append(target)
+          slot_time = max(candidates)
+          age_minutes = int((now - slot_time).total_seconds() // 60)
+          in_window = age_minutes <= 10
+          slot = slot_time.strftime("%Y-%m-%dT%H:%M+08:00")
           run = "true" if in_window or os.getenv("GITHUB_EVENT_NAME") != "schedule" else "false"
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"run={run}\nslot={slot}\n")
-          print(f"Beijing time={now:%Y-%m-%d %H:%M}; slot={slot}; eligible={run}")
+          print(f"Beijing time={now:%Y-%m-%d %H:%M}; target slot={slot}; age={age_minutes}m; eligible={run}")
           PY
       - name: Checkout
         if: steps.schedule_gate.outputs.run == 'true'
