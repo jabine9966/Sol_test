@@ -73,7 +73,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         topa = row.get("top_trader_accounts_ratio")
         topp = row.get("top_trader_positions_ratio")
         lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} | {taker_text} | {ratio_text(lsa)} | {ratio_text(topa)} | {ratio_text(topp)} |")
-        lines += ["", "### 衍生数据接口状态", "",
+    lines += ["", "### 衍生数据接口状态", "",
               "| 指标 | 接口状态 | 说明 |", "|---|---|---|"]
     api_labels = {"taker_volume":"主动买卖净量", "long_short_accounts":"多空账户比",
                   "top_trader_accounts":"大户账户多空比", "top_trader_positions":"大户持仓多空比",
