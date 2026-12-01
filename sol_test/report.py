@@ -40,19 +40,69 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_market_states: list[dict[str, Any]] | None = None,
                  active_signals: list[dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
-    trends = [summaries.get(tf, {}).get("trend", "insufficient_data") for tf in TIMEFRAMES]
-    overall = _overall_state(trends)
+    windows = derivatives_windows or {}
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
-             "## 一、当前市场综述", "", f"**市场总体状态：{overall}**", "",
-             "### 多周期行情状态", "",
-             "| 周期 | 结构方向 | EMA排列 | RSI状态 | MACD动能 | Supertrend | DMI方向 | 布林位置 | 收盘变化 |",
-             "|---|---|---|---|---|---|---|---|---:|"]
+             "## 一、衍生数据变化与市场综述", "",
+             "本部分不再展示多周期技术指标状态，重点观察价格、持仓及衍生品资金行为在不同窗口的变化，并据此总结市场。", "",
+             "### 多粒度衍生数据变化", "",
+             "| 窗口 | 价格变化 | 持仓量变化 | 资金费率变化 | 当前资金费率 |", "|---|---:|---:|---:|---:|"]
     for tf in TIMEFRAMES:
-        s = summaries.get(tf, {})
-        ch = s.get("change_pct")
-        change = f"{ch:+.2f}%" if isinstance(ch, (int, float)) else "—"
-        lines.append(f"| {tf} | {_label(TREND_LABEL,s.get('trend','insufficient_data'))} | {_label(EMA_LABEL,s.get('ema_state','unavailable'))} | {_label(RSI_LABEL,s.get('rsi_state','unavailable'))} | {_label(MACD_LABEL,s.get('macd_state','unavailable'))} | {_label(ST_LABEL,s.get('supertrend_state','unavailable'))} | {_label(DMI_LABEL,s.get('dmi_state','unavailable'))} | {_label(BB_LABEL,s.get('bb_position','unavailable'))} | {change} |")
-    lines += ["", "### 当前策略信号", ""]
+        row = windows.get(tf, {})
+        if row.get("status") != "ok":
+            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 | 数据不足 |")
+            continue
+        price_change = row.get("price_change_pct")
+        oi_change = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
+        funding_change = row.get("funding_rate_change_abs")
+        price_text = f"{price_change:+.2f}%" if price_change is not None else "—"
+        oi_text = f"{oi_change:+.2f}%" if oi_change is not None else "—"
+        funding_change_text = f"{funding_change*10000:+.2f} bps" if funding_change is not None else "—"
+        current_funding = row.get("current_funding_rate")
+        funding_text = f"{current_funding*100:.4f}%" if current_funding is not None else "—"
+        lines.append(f"| {tf} | {price_text} | {oi_text} | {funding_change_text} | {funding_text} |")
+    usable_windows = [row for row in windows.values() if row.get("status") == "ok"]
+    joint = []
+    funding_changes = []
+    for row in usable_windows:
+        price_delta = row.get("price_change_pct")
+        oi_delta = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
+        if price_delta is not None and oi_delta is not None:
+            joint.append((price_delta, oi_delta))
+        fc = row.get("funding_rate_change_abs")
+        if fc is not None:
+            funding_changes.append(fc)
+    if not joint:
+        derivative_summary = "历史采样尚不足以形成价格与持仓量的多窗口变化结论。"
+        market_bias = "暂无法判断"
+    else:
+        price_up = sum(p > 0 for p, _ in joint)
+        price_down = sum(p < 0 for p, _ in joint)
+        oi_up = sum(o > 0 for _, o in joint)
+        oi_down = sum(o < 0 for _, o in joint)
+        both_up = sum(p > 0 and o > 0 for p, o in joint)
+        both_down = sum(p < 0 and o < 0 for p, o in joint)
+        market_bias = "偏多" if price_up > price_down and oi_up >= oi_down else ("偏空" if price_down > price_up and oi_down >= oi_up else "震荡/分歧")
+        derivative_summary = (f"可用窗口中价格上涨/下跌 {price_up}/{price_down} 个，持仓量增加/减少 {oi_up}/{oi_down} 个；"
+                             f"价格与持仓同步上升 {both_up} 个窗口、同步下降 {both_down} 个窗口。")
+    funding_direction = "资金费率变化数据不足"
+    if funding_changes:
+        avg_fc = sum(funding_changes) / len(funding_changes)
+        funding_direction = "资金费率整体上升" if avg_fc > 0 else ("资金费率整体下降" if avg_fc < 0 else "资金费率整体持平")
+    funding = derivatives.get("funding_rate", [])
+    oi = derivatives.get("open_interest", [])
+    ticker = derivatives.get("ticker", [])
+    funding_rate = funding[0].get("fundingRate") if funding else None
+    oi_value = (oi[0].get("oiCcy") or oi[0].get("oi")) if oi else None
+    latest_price = ticker[0].get("last") if ticker else None
+    lines += ["", "### 市场简要判断", "",
+              f"- **综合倾向：{market_bias}**",
+              f"- **价格与持仓关系：** {derivative_summary}",
+              f"- **资金费率：** {funding_direction}；当前值 {float(funding_rate)*100:.4f}%" if funding_rate is not None else f"- **资金费率：** {funding_direction}；当前值暂不可用",
+              f"- **最新价格：** {latest_price if latest_price is not None else '暂不可用'}",
+              f"- **最新持仓量：** {oi_value if oi_value is not None else '暂不可用'}",
+              "- **数据说明：** 本次报告的衍生数据采集范围目前包括价格、持仓量与资金费率；主动买卖量、多空账户比及大户多空比待接入对应数据接口。", "",
+              "### 当前策略信号", ""]
+
     current_states = strategy_market_states or []
     if current_states:
         lines += ["| 策略 | 周期 | 当前方向/状态 |", "|---|---|---|"]
