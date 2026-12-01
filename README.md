@@ -13,7 +13,7 @@ The report below is replaced by every run, including diagnostic reports when mar
 <!-- LIVE_REPORT_START -->
 
 # SOLUSDT 七指标协同 V2.0 — OKX 自动运行报告
-北京时间：2026-12-01 09:46:09
+北京时间：2026-12-01 09:52:21
 数据源：OKX 永续合约（SOLUSDT）
 运行状态：成功
 
@@ -29,14 +29,18 @@ The report below is replaced by every run, including diagnostic reports when mar
 |15m|72.1700|偏多|7|58.86757165808355|42.439060333983264|-0.021939166968018675|
 
 ## 衍生品接口检查
-- funding: 已取得响应
-- open_interest: 已取得响应
-- taker_volume: 请求失败
-  - 错误详情: /api/v5/rubik/stat/taker-volume failed across OKX host attempts: https://www.okx.com: HTTP 400 {"code":"50014","data":[],"error_message":"","msg":"instType can’t be empty"} || https://okx.com: HTTP 400 {"code":"50014","data":[],"error_message":"","msg":"instType can’t be empty"}
-- global_long_short: 已取得响应
-- top_trader_position_ratio: 请求失败
-  - 错误详情: /api/v5/rubik/stat/contracts/long-short-position-ratio failed across OKX host attempts: https://www.okx.com: HTTP 404 {"code":404,"data":{},"detailMsg":"","error_code":"404","error_message":"Not Found","msg":"Not Found"} || https://okx.com: HTTP 404 {"code":404,"data":{},"detailMsg":"","error_code":"404","error_message":"Not Found","msg":"Not Found"}
-- oi_history: 已取得响应
+- funding: 请求成功
+  - 最新响应样本: {"formulaType": "withRate", "fundingRate": "0.0000647816034888", "fundingTime": "1796112000000", "impactValue": "20000.0000000000000000", "instId": "SOL-USDT-SWAP", "instType": "SWAP", "interestRate": "0.0001000000000000", "maxFundingRate":
+- open_interest: 请求成功
+  - 最新响应样本: {"instId": "SOL-USDT-SWAP", "instType": "SWAP", "oi": "2759166.37000000068", "oiCcy": "2759166.37000000068", "oiUsd": "198935895.277000049028", "ts": "1796089943249"}
+- taker_volume: 请求成功
+  - 最新响应样本: ["1796089800000", "319980.7979", "121866.7799"]
+- global_long_short: 请求成功
+  - 最新响应样本: ["1796089800000", "2.84"]
+- top_trader_position_ratio: 请求成功
+  - 最新响应样本: ["1796089800000", "0.8488669199791346"]
+- oi_history: 请求成功
+  - 最新响应样本: ["1796089800000", "237980309.1883", "441847.5778"]
 
 ## 运行诊断
 
