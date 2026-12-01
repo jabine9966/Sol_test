@@ -82,7 +82,20 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
         status = rubik.get(key, {}).get("status", "not_requested")
         error = rubik.get(key, {}).get("error", "")
         state = "已获取" if status == "ok" else "暂不可用"
-        detail = "正常返回历史序列" if status == "ok" else error[:100] or "本次未成功获取"
+        data_rows = rubik.get(key, {}).get("data", [])
+        if status == "ok" and data_rows:
+            latest_row = data_rows[0]
+            if isinstance(latest_row, (list, tuple)) and latest_row:
+                latest_ts = latest_row[0]
+            elif isinstance(latest_row, dict):
+                latest_ts = latest_row.get("ts")
+            else:
+                latest_ts = None
+            detail = f"返回 {len(data_rows)} 条；最新时间戳 {latest_ts}" if latest_ts is not None else f"返回 {len(data_rows)} 条历史记录"
+        elif status == "ok":
+            detail = "接口请求成功，但返回空数组"
+        else:
+            detail = error[:100] or "本次未成功获取"
         lines.append(f"| {label} | {state} | {detail} |")
     lines.append("")
     usable_windows = [row for row in windows.values() if row.get("price_change_pct") is not None and row.get("oi_usd_change_pct") is not None]
