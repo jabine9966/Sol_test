@@ -3,7 +3,7 @@
 Automated OKX public-market-data analysis and seven-indicator framework. **No order execution or private account data.** Charts are embedded in the latest report; forward signal outcomes and win rate are tracked in the persistent signal ledger.
 
 ## Automated schedule
-- Actions checks every 5 minutes; scheduled analysis is eligible within a 10-minute catch-up window after each Beijing quarter-hour (:00, :15, :30, :45).
+- Actions checks every 5 minutes; target report times are Beijing 00:01, 00:16, 00:31, 00:46 (quarter-hour marks shifted +1 minute), with a 10-minute catch-up window after each target.
 - A persisted slot marker prevents duplicate reports for the same quarter-hour. If report generation fails, a later polling run retries during the same window.
 - GitHub schedule can still be delayed or skipped; this improves recovery but is not an absolute SLA.
 - Manual workflow dispatch and push-based testing remain available.
