@@ -245,7 +245,6 @@ class OKXCollector:
 
     def collect_rubik_snapshot(self, refresh: bool = False) -> dict[str, Any]:
         """Collect historical derivatives series through public Rubik endpoints."""
-        ccy = INSTRUMENT_ID.split("-")[0]
         common = {"period": "5m"}
         datasets = {
             "taker_volume": self.fetch_rubik_series("taker_volume", "/api/v5/rubik/stat/taker-volume-contract",
