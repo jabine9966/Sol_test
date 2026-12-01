@@ -37,7 +37,8 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
                  run_status: dict[str, Any] | None = None,
                  derivatives_windows: dict[str, dict[str, Any]] | None = None,
-                 strategy_market_states: list[dict[str, Any]] | None = None) -> str:
+                 strategy_market_states: list[dict[str, Any]] | None = None,
+                 active_signals: list[dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
     trends = [summaries.get(tf, {}).get("trend", "insufficient_data") for tf in TIMEFRAMES]
     overall = _overall_state(trends)
@@ -108,7 +109,24 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     lines += ["", f"- {price_text}", f"- {funding_text}", f"- {oi_text}", "",
               "### 简要结论", "",
               f"多周期结构总体{overall}；当前策略信号方向已独立列示。{derivative_summary}变化样本不足的窗口已标记，不做推断。", "",
-              "## 二、各策略信号与概率统计", ""]
+              "## 二、各策略信号与概率统计", "", "### 当前待审信号", ""]
+    active = active_signals or []
+    if active:
+        lines += ["| 策略 | 周期 | 方向 | 信号角色 | 状态 | 信号时间 | 入场/触发价 | TP | SL | 有效截止 |",
+                  "|---|---|---|---|---|---|---:|---:|---:|---|"]
+        status_labels = {"WAITING_ENTRY":"等待入场", "IN_POSITION":"持仓审查中", "ENTRY_TRIGGERED":"已入场"}
+        for sig in active[:20]:
+            signal_time = datetime.fromtimestamp(int(sig["signal_timestamp_ms"]) / 1000, timezone.utc).astimezone(BEIJING).strftime("%m-%d %H:%M")
+            role = sig.get("signal_role", "ENTRY")
+            rule = sig.get("entry_rule") or {}
+            entry = sig.get("entry_price") if sig.get("entry_price") is not None else rule.get("trigger_price", sig.get("signal_price"))
+            deadline = sig.get("evaluation_deadline_ms") if sig.get("status") == "IN_POSITION" else sig.get("entry_deadline_ms")
+            deadline_text = datetime.fromtimestamp(int(deadline) / 1000, timezone.utc).astimezone(BEIJING).strftime("%m-%d %H:%M") if deadline else "—"
+            lines.append(f"| {sig.get('name',sig.get('strategy_id','—'))} | {sig.get('timeframe','—')} | {sig.get('direction','—')} | {role} | {status_labels.get(sig.get('status',''),sig.get('status','—'))} | {signal_time} | {entry if entry is not None else '—'} | {sig.get('take_profit','—')} | {sig.get('stop_loss','—')} | {deadline_text} |")
+        lines.append("")
+    else:
+        lines += ["当前没有待审信号。", ""]
+    lines += ["### 累计概率与胜率", ""]
     stats = strategy_stats or []
     if not stats:
         lines += ["当前尚未注册启用的策略插件。策略开发并积累样本后，将展示多空独立信号、TP/SL/失效统计、胜率及概率。", ""]
