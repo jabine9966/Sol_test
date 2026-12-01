@@ -68,11 +68,19 @@ def run(refresh: bool = False) -> int:
             print("数据质量警告：" + "; ".join(quality["warnings"]))
         if plugin_load_errors or scan_errors:
             print("策略插件错误：" + str(plugin_load_errors + scan_errors))
-        return 0
+        return 1 if plugin_load_errors or scan_errors else 0
     except Exception as exc:
         status = {"ok": False, "note": f"采集/分析未完成：{type(exc).__name__}: {exc}"}
+        # Preserve already accumulated signal statistics even if market data is unavailable.
+        try:
+            existing_ledger = SignalLedger()
+            existing_plugins = PluginManager()
+            existing_plugins.load_from_directory(Path(__file__).resolve().parent / "strategies")
+            existing_statistics = calculate_statistics(existing_ledger.records, existing_plugins.list_enabled())
+        except Exception:
+            existing_statistics = []
         # Fail-safe: never publish a normal-looking market summary from invalid data.
-        write_report({}, {}, strategy_stats=[], run_status=status)
+        write_report({}, {}, strategy_stats=existing_statistics, run_status=status)
         print(status["note"])
         print("README 已标记数据异常；本次不生成正常行情判断。")
         return 1
