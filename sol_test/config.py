@@ -7,6 +7,8 @@ DATA_ROOT = ROOT / "data"
 TEMP_DATA_DIR = DATA_ROOT / "tmp"
 SIGNAL_STATE_DIR = DATA_ROOT / "signals"
 REPORT_PATH = ROOT / "README.md"
+REPORT_CHART_DIR = ROOT / "data" / "report"
+OPEN_INTEREST_CHART_PATH = REPORT_CHART_DIR / "open_interest_change.svg"
 
 TIMEFRAMES = ("5m", "15m", "30m", "1H", "2H")
 STRATEGY_TIMEFRAMES = ("15m", "30m")
