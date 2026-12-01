@@ -1,6 +1,7 @@
 """Strategy plugin manager and isolated loading/evaluation."""
 from __future__ import annotations
 import importlib.util
+import sys
 from pathlib import Path
 from typing import Any
 from .base import StrategyPlugin, StrategySignal
@@ -36,6 +37,7 @@ class PluginManager:
                 if spec is None or spec.loader is None:
                     raise ImportError("Could not create module loader")
                 module = importlib.util.module_from_spec(spec)
+                sys.modules[module_name] = module
                 spec.loader.exec_module(module)
                 factory = getattr(module, "create_plugin", None)
                 if not callable(factory):
