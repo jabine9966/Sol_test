@@ -12,12 +12,12 @@ def chart_derivatives(data,path):
     fig,ax=plt.subplots(5,1,figsize=(11,12),constrained_layout=True)
     rows=data.get("taker_volume",[])
     if rows and len(rows[0])>=3:
-        t=pd.to_datetime([x[0] for x in rows],unit="ms",utc=True);ax[0].plot(t,[float(x[1]) for x in rows],label="Sell");ax[0].plot(t,[float(x[2]) for x in rows],label="Buy");ax[0].legend()
+        t=pd.to_datetime([int(x[0]) for x in rows],unit="ms",utc=True);ax[0].plot(t,[float(x[1]) for x in rows],label="Sell");ax[0].plot(t,[float(x[2]) for x in rows],label="Buy");ax[0].legend()
     ax[0].set_title("Taker Buy / Sell Volume")
     for a,key,title in zip(ax[1:],("oi_history","global_long_short","top_trader_position_ratio","funding"),("OI history","Global L/S account ratio","Top trader position L/S","Funding rate")):
         rows=data.get(key,[])
         if rows and isinstance(rows[0],(list,tuple)) and len(rows)>1:
-            a.plot(pd.to_datetime([x[0] for x in rows],unit="ms",utc=True),[float(x[-1]) for x in rows])
+            a.plot(pd.to_datetime([int(x[0]) for x in rows],unit="ms",utc=True),[float(x[-1]) for x in rows])
         elif rows and isinstance(rows[0],dict):
             v=rows[0].get("fundingRate"); 
             if v is not None:a.bar([title],[float(v)])
