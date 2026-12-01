@@ -5,7 +5,7 @@ four hours. Independent TP or SL signals: four-hour validity. Expiry is not a
 win/loss. Missing bars and same-bar paired TP/SL ambiguity fail closed.
 """
 from __future__ import annotations
-from typing import Any
+from typing import Any, Callable
 from .signals import SignalLedger, SignalStatus, ENTRY_VALIDITY_MS, TP_SL_VALIDITY_MS
 
 FIVE_MIN_MS = 5 * 60 * 1000
@@ -28,7 +28,10 @@ class SignalMonitor:
                                  "from": old_status, "to": new_status, **extra})
 
     @staticmethod
-    def _entry_hit(record: dict[str, Any], candle: dict[str, Any]) -> tuple[bool, float | None]:
+    def _entry_hit(record: dict[str, Any], candle: dict[str, Any],
+                   evaluator: Callable[..., Any] | None = None,
+                   history: list[dict[str, Any]] | None = None,
+                   monitor_context: dict[str, Any] | None = None) -> tuple[bool, float | None] | None:
         rule = record.get("entry_rule") or {}
         rule_type = rule.get("type", "price_touch")
         trigger = rule.get("trigger_price", record.get("signal_price"))
@@ -43,7 +46,16 @@ class SignalMonitor:
             return float(candle["close"]) >= trigger, float(candle["close"])
         if rule_type == "close_below":
             return float(candle["close"]) <= trigger, float(candle["close"])
-        return False, None
+        if rule_type == "custom":
+            if evaluator is None:
+                return None
+            result = evaluator(record, candle, history or [], monitor_context or {})
+            if result is None:
+                return None
+            if isinstance(result, tuple):
+                return bool(result[0]), (float(result[1]) if result[1] is not None else None)
+            return bool(result), float(rule.get("trigger_price", candle["close"]))
+        return None
 
     @staticmethod
     def _exit_hits(record: dict[str, Any], candle: dict[str, Any]) -> tuple[bool, bool]:
@@ -67,7 +79,9 @@ class SignalMonitor:
             return float(candle["high"]) >= target if direction == "LONG" else float(candle["low"]) <= target
         return float(candle["low"]) <= target if direction == "LONG" else float(candle["high"]) >= target
 
-    def process(self, five_minute_candles: list[dict[str, Any]]) -> dict[str, int]:
+    def process(self, five_minute_candles: list[dict[str, Any]],
+                 entry_evaluators: dict[str, Callable[..., Any]] | None = None,
+                 monitor_context: dict[str, Any] | None = None) -> dict[str, int]:
         candles = sorted((c for c in five_minute_candles if c.get("confirmed")),
                          key=lambda c: int(c["ts"]))
         counts = {"entry_triggered": 0, "tp": 0, "sl": 0, "entry_expired": 0,
@@ -138,7 +152,20 @@ class SignalMonitor:
                                         "ENTRY_EXPIRED", outcome="ENTRY_EXPIRED", outcome_timestamp_ms=deadline)
                         counts["entry_expired"] += 1
                         break
-                    hit, entry_px = self._entry_hit(record, candle)
+                    try:
+                        evaluated = self._entry_hit(record, candle,
+                            (entry_evaluators or {}).get(record.get("strategy_id")),
+                            [x for x in candles if int(x["ts"]) <= ts], monitor_context)
+                    except Exception as exc:
+                        evaluated = None
+                        error_note = f"{type(exc).__name__}: {exc}"
+                    if evaluated is None:
+                        self._transition(record, signal_id, SignalStatus.DATA_UNAVAILABLE.value,
+                                        "ENTRY_RULE_NOT_EVALUABLE", outcome="DATA_UNAVAILABLE",
+                                        outcome_timestamp_ms=ts, monitor_error=locals().get("error_note"))
+                        counts["data_unavailable"] += 1
+                        break
+                    hit, entry_px = evaluated
                     record["last_monitor_ts"] = ts
                     if hit:
                         if candle_end > deadline:
