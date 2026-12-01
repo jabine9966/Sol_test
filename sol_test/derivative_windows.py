@@ -70,14 +70,14 @@ def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]
         oi,oi_pct=_metric_change(series.get("open_interest_history",[]),("oiUsd","oiUSDT","oi","openInterest"),now-duration,TOLERANCE_MS[tf],now)
         row["oi_usd_current"]=oi; row["oi_usd_change_pct"]=oi_pct
         taker_rows=series.get("taker_volume",[])
-        window_rows=[r for r in taker_rows if now-duration <= (_ts(r) or 0) <= now]
+        window_rows=[r for r in taker_rows if now-duration < (_ts(r) or 0) <= now]
         buy_values=[_num(r,"buyVol","buyVolume","buy") for r in window_rows]
         sell_values=[_num(r,"sellVol","sellVolume","sell") for r in window_rows]
         buy=sum(v for v in buy_values if v is not None) if window_rows and all(v is not None for v in buy_values) else None
         sell=sum(v for v in sell_values if v is not None) if window_rows and all(v is not None for v in sell_values) else None
         row["taker_buy_volume"]=buy; row["taker_sell_volume"]=sell
         row["taker_net_volume"]=buy-sell if buy is not None and sell is not None else None
-        prior_rows=[r for r in taker_rows if now-2*duration <= (_ts(r) or 0) < now-duration]
+        prior_rows=[r for r in taker_rows if now-2*duration < (_ts(r) or 0) <= now-duration]
         prior_buys=[_num(r,"buyVol","buyVolume","buy") for r in prior_rows]
         prior_sells=[_num(r,"sellVol","sellVolume","sell") for r in prior_rows]
         prior_net=(sum(v for v in prior_buys if v is not None)-sum(v for v in prior_sells if v is not None)) if prior_rows and all(v is not None for v in prior_buys+prior_sells) else None
