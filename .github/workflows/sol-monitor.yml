@@ -2,8 +2,8 @@ name: SOL Strategy Research Monitor
 
 on:
   schedule:
-    # Offset from common hour-boundary congestion; UTC and Beijing share minute slots.
-    - cron: "3,18,33,48 * * * *"
+    # Re-register the schedule after missing cron events; avoid common congestion slots.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
