@@ -19,6 +19,7 @@
 - 手动运行：python -m sol_test
 - 强制刷新数据：python -m sol_test --refresh
 - 仅清理临时文件：python -m sol_test --cleanup-only
-- 原始行情和临时快照放在 data/tmp/，该目录已加入 .gitignore，不会被提交。
-- 信号状态文件暂存在本地 data/signals/，后续持久化策略将另行设计。
+- 临时行情缓存、滚动衍生数据和请求审计日志位于 data/tmp/，已加入 .gitignore，不会提交。
+- 信号状态暂存在本地 data/signals/，后续再确定跨运行环境的持久化方案。
 - 当前没有自动运行、定时任务或 GitHub Actions workflow。
+- 运行成功后，README 报告更新仅发生在本地工作副本；需要用户手动提交/推送后，GitHub 页面才会同步。
