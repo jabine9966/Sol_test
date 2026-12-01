@@ -257,7 +257,7 @@ class OKXCollector:
             "top_trader_positions": self.fetch_rubik_series("top_trader_positions", "/api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader",
                 {"instId": INSTRUMENT_ID, **common}, refresh),
             "open_interest_history": self.fetch_rubik_series("open_interest_history", "/api/v5/rubik/stat/contracts/open-interest-history",
-                {"ccy": ccy, **common}, refresh),
+                {"instId": INSTRUMENT_ID, **common}, refresh),
         }
         return datasets
 
