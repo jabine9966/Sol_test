@@ -2,9 +2,13 @@ name: SOL Strategy Research Monitor
 
 on:
   schedule:
-    # Beijing time: every 15 minutes (UTC minute slots are the same).
-    - cron: "1,16,31,46 * * * *"
+    # Offset from common hour-boundary congestion; UTC and Beijing share minute slots.
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sol-monitor.yml"
 
 permissions:
   contents: write
