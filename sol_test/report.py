@@ -1,4 +1,4 @@
-"""README report writer: market overview and strategy statistics only."""
+"""README report writer: market overview and independent strategy statistics."""
 from __future__ import annotations
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -18,14 +18,17 @@ def _overall_state(trends: list[str]) -> str:
     valid = [t for t in trends if t != "insufficient_data"]
     if not valid:
         return "数据不足"
-    bullish, bearish, neutral = valid.count("bullish"), valid.count("bearish"), valid.count("neutral")
-    if bullish >= max(2, len(valid) / 2) and bullish > bearish:
+    bull, bear, neutral = valid.count("bullish"), valid.count("bearish"), valid.count("neutral")
+    if bull >= max(2, len(valid) / 2) and bull > bear:
         return "偏多"
-    if bearish >= max(2, len(valid) / 2) and bearish > bullish:
+    if bear >= max(2, len(valid) / 2) and bear > bull:
         return "偏空"
     if neutral >= len(valid) / 2:
         return "震荡"
     return "多周期分歧"
+
+def _pct(value: float | None) -> str:
+    return f"{value * 100:.1f}%" if isinstance(value, (int, float)) else "—"
 
 def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  strategy_stats: list[dict[str, Any]] | None = None,
@@ -79,10 +82,10 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     if not stats:
         lines += ["当前尚未注册启用的策略插件。策略开发并积累样本后，将展示多空独立信号、TP/SL/失效统计、胜率及概率。", ""]
     else:
-        lines += ["| 策略 | 周期 | 多头样本/胜率 | 空头样本/胜率 | TP概率 | SL概率 | 失效数 | 待审 |",
-                  "|---|---|---:|---:|---:|---:|---:|---:|"]
+        lines += ["| 策略 | 版本 | 周期 | 信号角色 | 方向 | 样本 | 入场触发 | TP | SL | 失效 | TP概率 | SL概率 | 失效概率 | 胜率 | 待审 |",
+                  "|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for st in stats:
-            lines.append(f"| {st.get('name','—')} | {st.get('timeframe','—')} | {st.get('long_summary','—')} | {st.get('short_summary','—')} | {st.get('tp_probability','—')} | {st.get('sl_probability','—')} | {st.get('expired','—')} | {st.get('pending','—')} |")
+            lines.append(f"| {st.get('strategy_id','—')} | {st.get('version','—')} | {st.get('timeframe','—')} | {st.get('role','ENTRY')} | {st.get('direction','—')} | {st.get('signals',0)} | {st.get('entry_triggered',0)} | {st.get('tp',0)} | {st.get('sl',0)} | {st.get('expired',0)} | {_pct(st.get('tp_probability'))} | {_pct(st.get('sl_probability'))} | {_pct(st.get('expired_probability'))} | {_pct(st.get('win_rate'))} | {st.get('pending',0)} |")
         lines.append("")
     if run_status:
         state = "正常" if run_status.get("ok") else "存在异常"
