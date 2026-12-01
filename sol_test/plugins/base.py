@@ -41,3 +41,11 @@ class StrategyPlugin(ABC):
     def evaluate(self, market_snapshot: dict[str, Any]) -> list[StrategySignal]:
         """Return zero or more signals from an immutable shared snapshot."""
         raise NotImplementedError
+    def monitor_entry(self, signal_record: dict[str, Any], candle: dict[str, Any],
+                       candle_history: list[dict[str, Any]], monitor_context: dict[str, Any]) -> tuple[bool, float | None] | None:
+        """Optional custom 5m entry evaluator.
+
+        Return (triggered, fill_price), or None if not evaluable. Default price
+        entry rules are handled by the core monitor. No API calls are allowed.
+        """
+        return None
