@@ -107,7 +107,8 @@ jobs:
             mkdir -p data
             printf '%s\n' "$SCHEDULE_SLOT" > data/last_scheduled_slot.txt
           fi
-          git add README.md docs/report-assets/multi_tf_latest.png docs/report-assets/derivatives_latest.png data/trade_signals.csv data/last_scheduled_slot.txt
+          git add README.md docs/report-assets/multi_tf_latest.png docs/report-assets/derivatives_latest.png data/trade_signals.csv
+          if [ "${{ github.event_name }}" = "schedule" ]; then git add data/last_scheduled_slot.txt; fi
           if git diff --cached --quiet; then
             echo "Report unchanged; no commit needed."
           else
