@@ -1,6 +1,8 @@
-"""Rolling, temporary derivative snapshots for multi-window change summaries."""
+"""Rolling temporary derivative snapshots for multi-window changes."""
 from __future__ import annotations
 import json
+import os
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -17,16 +19,25 @@ def _latest_value(items: list[dict[str, Any]], key: str) -> float | None:
     if not items:
         return None
     try:
-        val = items[0].get(key)
-        return float(val) if val not in (None, "") else None
+        value = items[0].get(key)
+        return float(value) if value not in (None, "") else None
     except (TypeError, ValueError):
         return None
 
+def _write_history_atomic(lines: list[dict[str, Any]]) -> None:
+    ensure_dirs()
+    fd, temp_name = tempfile.mkstemp(prefix="derivatives_history.", suffix=".tmp", dir=str(TEMP_DATA_DIR))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in lines))
+        os.replace(temp_name, HISTORY_PATH)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
 def append_derivatives_sample(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     ensure_dirs()
-    ticker = snapshot.get("ticker", [])
-    funding = snapshot.get("funding_rate", [])
-    oi = snapshot.get("open_interest", [])
+    ticker, funding, oi = snapshot.get("ticker", []), snapshot.get("funding_rate", []), snapshot.get("open_interest", [])
     sample = {
         "observed_at_ms": int(time.time() * 1000),
         "price": _latest_value(ticker, "last"),
@@ -45,14 +56,14 @@ def append_derivatives_sample(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             except json.JSONDecodeError:
                 continue
     cutoff = sample["observed_at_ms"] - KEEP_HOURS * 3600 * 1000
-    old = [x for x in old if int(x.get("observed_at_ms", 0)) >= cutoff]
-    # Avoid duplicate samples if repeated manual runs happen within a few seconds.
+    old = sorted((x for x in old if int(x.get("observed_at_ms", 0)) >= cutoff),
+                 key=lambda x: int(x.get("observed_at_ms", 0)))
     if old and sample["observed_at_ms"] - int(old[-1].get("observed_at_ms", 0)) < 10_000:
         old[-1] = sample
     else:
         old.append(sample)
     old = old[-MAX_SAMPLES:]
-    HISTORY_PATH.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in old), encoding="utf-8")
+    _write_history_atomic(old)
     return old
 
 def summarize_derivative_windows(history: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -64,18 +75,18 @@ def summarize_derivative_windows(history: list[dict[str, Any]]) -> dict[str, dic
     summaries: dict[str, dict[str, Any]] = {}
     for name, minutes in WINDOWS_MINUTES.items():
         target = latest_ts - minutes * 60_000
-        tol = TOLERANCE_MINUTES[name] * 60_000
-        candidates = [x for x in history[:-1] if abs(int(x.get("observed_at_ms", 0)) - target) <= tol]
+        tolerance = TOLERANCE_MINUTES[name] * 60_000
+        candidates = [x for x in history[:-1] if abs(int(x.get("observed_at_ms", 0)) - target) <= tolerance]
         if not candidates:
             summaries[name] = {"status": "insufficient_history"}
             continue
         reference = min(candidates, key=lambda x: abs(int(x["observed_at_ms"]) - target))
         row: dict[str, Any] = {"status": "ok", "reference_ts": reference.get("observed_at_ms")}
         for metric in ("price", "funding_rate", "oi_contracts", "oi_coin", "oi_usd"):
-            cur, prev = latest.get(metric), reference.get(metric)
-            if cur is not None and prev is not None and float(prev) != 0:
-                row[metric + "_change_pct"] = (float(cur) / float(prev) - 1.0) * 100
-            elif cur is not None and prev is not None:
-                row[metric + "_change_abs"] = float(cur) - float(prev)
+            current, previous = latest.get(metric), reference.get(metric)
+            if current is not None and previous is not None:
+                row[metric + "_change_abs"] = float(current) - float(previous)
+                if float(previous) != 0:
+                    row[metric + "_change_pct"] = (float(current) / float(previous) - 1.0) * 100
         summaries[name] = row
     return summaries
