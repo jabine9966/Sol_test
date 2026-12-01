@@ -6,14 +6,20 @@ from typing import Any
 from .config import REPORT_PATH, TIMEFRAMES
 
 BEIJING = ZoneInfo("Asia/Shanghai")
+TREND_LABEL = {"bullish": "偏多", "bearish": "偏空", "neutral": "中性/震荡", "insufficient_data": "数据不足"}
+RSI_LABEL = {"positive": "偏强", "negative": "偏弱", "neutral": "中性", "overbought": "偏热", "oversold": "偏冷", "unavailable": "数据不足"}
+MACD_LABEL = {"positive": "动能偏正", "negative": "动能偏负", "neutral": "动能中性", "unavailable": "数据不足"}
+BB_LABEL = {"above_upper": "突破上轨", "below_lower": "跌破下轨", "upper_half": "中轨上方", "lower_half": "中轨下方", "unavailable": "数据不足"}
 
 
-def _trend_label(value: str) -> str:
-    return {"bullish": "偏多", "bearish": "偏空", "neutral": "中性/震荡", "insufficient_data": "数据不足"}.get(value, "数据不足")
+def _label(mapping: dict[str, str], value: str) -> str:
+    return mapping.get(value, "数据不足")
 
 
-def render_report(summaries: dict[str, Any], derivatives: dict[str, Any], strategy_stats: list[dict[str, Any]] | None = None,
-                 run_status: dict[str, Any] | None = None) -> str:
+def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
+                 strategy_stats: list[dict[str, Any]] | None = None,
+                 run_status: dict[str, Any] | None = None,
+                 derivatives_windows: dict[str, dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
     trends = [summaries.get(tf, {}).get("trend", "insufficient_data") for tf in TIMEFRAMES]
     valid = [t for t in trends if t != "insufficient_data"]
@@ -21,31 +27,43 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any], strate
         "偏空" if valid and valid.count("bearish") > valid.count("bullish") else "震荡/方向分歧")
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "", "## 一、当前市场综述", "",
              f"**市场总体状态：{overall}**", "", "### 多周期行情状态", "",
-             "| 周期 | 市场状态 | 最新收盘变化 |", "|---|---|---:|"]
+             "| 周期 | 结构方向 | RSI状态 | MACD动能 | 布林位置 | 收盘变化 |",
+             "|---|---|---|---|---|---:|"]
     for tf in TIMEFRAMES:
         s = summaries.get(tf, {})
         ch = s.get("change_pct")
         change = f"{ch:+.2f}%" if isinstance(ch, (int, float)) else "—"
-        lines.append(f"| {tf} | {_trend_label(s.get('trend','insufficient_data'))} | {change} |")
-    lines += ["", "### 衍生数据与变化", ""]
+        lines.append(f"| {tf} | {_label(TREND_LABEL,s.get('trend','insufficient_data'))} | {_label(RSI_LABEL,s.get('rsi_state','unavailable'))} | {_label(MACD_LABEL,s.get('macd_state','unavailable'))} | {_label(BB_LABEL,s.get('bb_position','unavailable'))} | {change} |")
+    lines += ["", "### 衍生数据及变化", "",
+              "| 时间窗口 | 价格变化 | 持仓量变化 | 资金费率变化 |", "|---|---:|---:|---:|"]
+    windows = derivatives_windows or {}
+    for tf in TIMEFRAMES:
+        row = windows.get(tf, {})
+        if row.get("status") != "ok":
+            lines.append(f"| {tf} | 数据不足 | 数据不足 | 数据不足 |")
+            continue
+        price = row.get("price_change_pct")
+        oi_change = row.get("oi_usd_change_pct", row.get("oi_coin_change_pct", row.get("oi_contracts_change_pct")))
+        funding_abs = row.get("funding_rate_change_abs")
+        price_txt = f"{price:+.2f}%" if price is not None else "—"
+        oi_txt = f"{oi_change:+.2f}%" if oi_change is not None else "—"
+        funding_txt = f"{funding_abs*10000:+.2f} bps" if funding_abs is not None else "—"
+        lines.append(f"| {tf} | {price_txt} | {oi_txt} | {funding_txt} |")
     funding = derivatives.get("funding_rate", [])
     oi = derivatives.get("open_interest", [])
     ticker = derivatives.get("ticker", [])
     funding_rate = funding[0].get("fundingRate") if funding else None
     funding_text = f"当前资金费率：{float(funding_rate)*100:.4f}%" if funding_rate is not None else "资金费率：数据暂不可用"
-    oi_text = "持仓量：数据暂不可用"
+    oi_text = "当前持仓量：数据暂不可用"
     if oi:
         oi_value = oi[0].get("oiCcy") or oi[0].get("oi")
-        oi_text = f"持仓量：{oi_value}（当前快照，变化趋势待历史积累）"
+        oi_text = f"当前持仓量：{oi_value}"
     price_text = "最新价格：数据暂不可用"
-    if ticker:
-        last = ticker[0].get("last")
-        if last:
-            price_text = f"最新价格：{last}"
-    lines += [f"- {price_text}", f"- {funding_text}", f"- {oi_text}",
-              "- 衍生数据多周期变化：历史样本积累后再提供5m、15m、30m、1H、2H变化对比。", "",
+    if ticker and ticker[0].get("last"):
+        price_text = f"最新价格：{ticker[0]['last']}"
+    lines += ["", f"- {price_text}", f"- {funding_text}", f"- {oi_text}", "",
               "### 简要结论", "",
-              "当前结论基于本次采集的多周期行情与衍生数据快照；历史变化样本不足时不做趋势推断。", "",
+              f"多周期结构总体{overall}；RSI、MACD与布林位置用于辅助观察动能及短期偏离。衍生数据历史样本不足的窗口已标记，不做推断。", "",
               "## 二、各策略信号与概率统计", ""]
     stats = strategy_stats or []
     if not stats:
