@@ -61,7 +61,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md
+          git add README.md docs/report-assets/multi_tf_latest.png docs/report-assets/derivatives_latest.png data/trade_signals.csv
           if git diff --cached --quiet; then
             echo "README report is unchanged; no commit needed."
           else

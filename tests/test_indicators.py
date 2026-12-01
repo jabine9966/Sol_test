@@ -67,3 +67,13 @@ def test_okx_derivatives_endpoint_paths_and_required_params(monkeypatch):
     for key,(path,params) in expected.items():
         assert result[key]==[{"mock":"data"}]
         assert (path,params,2) in captured
+
+
+def test_signal_helpers_and_stats(tmp_path):
+    from signals import vote,stats,read,write
+    p={"global_long_short":[["t","1.5"]],"top_trader_position_ratio":[["t","1.2"]],"taker_volume":[["t","20","30"]]}
+    assert vote(p)==("long",3,3)
+    records=[{"outcome":"WIN","result_r":1.5},{"outcome":"LOSS","result_r":-1},{"outcome":"EXPIRED","result_r":0},{"outcome":"OPEN","result_r":""}]
+    s=stats(records)
+    assert s["win_rate"]==50 and s["resolved"]==2 and s["expired"]==1 and s["open"]==1 and s["net_r"]==0.5
+    f=tmp_path/"signals.csv";write(records,f);assert len(read(f))==4
