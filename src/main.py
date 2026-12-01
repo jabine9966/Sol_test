@@ -52,8 +52,6 @@ def run():
     for tf in TIMEFRAMES:
         x=report["timeframes"].get(tf,{})
         L.append(f"|{tf}|{x.get('close',0):.4f}|{x.get('bias','接口错误')}|{x.get('bull_score','—')}|{x.get('rsi14',0):.2f}|{x.get('adx',0):.2f}|{x.get('macd_hist',0):.5f}|{x.get('ma20',0):.4f}|{x.get('ma60',0):.4f}|{x.get('bb_upper',0):.4f}|{x.get('bb_mid',0):.4f}|{x.get('bb_lower',0):.4f}|")
-    L+=["","## 衍生数据接口","|数据项|状态|","|---|---|"]
-    for k,v in report["derivatives"].items():L.append(f"|{k}|{'失败' if isinstance(v,dict) and 'error' in v else '成功' if v else '无数据'}|")
     L+=["","## 图表","![多周期技术分析](docs/report-assets/multi_tf_latest.png)","","![衍生数据仪表盘](docs/report-assets/derivatives_latest.png)","","## 交易指令"]
     if sig["direction"] in ("long","short"):
         L += [f"**{('做多' if sig['direction']=='long' else '做空')}**",f"- 入场参考：{sig['entry']:.4f}",f"- 止损：{sig['stop_loss']:.4f}",f"- TP1：{sig['take_profit_1']:.4f}（1.5R）",f"- TP2：{sig['take_profit_2']:.4f}（2.5R）","- 有效期：4小时",f"- 规则：{sig['reason']}"]
