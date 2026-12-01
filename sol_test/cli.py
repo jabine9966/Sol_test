@@ -1,6 +1,7 @@
 """Manual CLI entry point. No scheduler or automation is configured."""
 from __future__ import annotations
 import argparse
+from pathlib import Path
 from datetime import datetime, timezone
 from .collector import OKXCollector
 from .config import TIMEFRAMES, TEMP_DATA_DIR
@@ -32,7 +33,7 @@ def run(refresh: bool = False) -> int:
         ledger = SignalLedger()
         monitor_counts = SignalMonitor(ledger).process(snapshot["candles"]["5m"])
         plugins = PluginManager()
-        plugin_load_errors = plugins.load_from_directory(__import__("pathlib").Path(__file__).resolve().parent / "strategies")
+        plugin_load_errors = plugins.load_from_directory(Path(__file__).resolve().parent / "strategies")
         shared_snapshot = {"candles": snapshot["candles"], "summaries": summaries,
                            "derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}}
         new_signals, scan_errors = plugins.scan(shared_snapshot)
