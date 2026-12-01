@@ -47,6 +47,10 @@ class PluginManager:
                 errors.append({"file": path.name, "error": f"{type(exc).__name__}: {exc}"})
         return errors
 
+    def entry_monitor_evaluators(self) -> dict[str, Any]:
+        return {plugin.metadata.strategy_id: plugin.monitor_entry
+                for plugin in self.list_enabled() if callable(plugin.monitor_entry)}
+
     def scan(self, shared_snapshot: dict[str, Any]) -> tuple[list[StrategySignal], list[dict[str, str]]]:
         """Scan each plugin against one shared snapshot; isolate exceptions."""
         signals: list[StrategySignal] = []
