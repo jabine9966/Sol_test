@@ -24,9 +24,22 @@ def _num(row: dict[str, Any], *keys: str) -> float | None:
             continue
     return None
 
-def _series(dataset: dict[str, Any]) -> list[dict[str, Any]]:
-    rows=dataset.get("data") if isinstance(dataset,dict) and dataset.get("status")=="ok" else []
-    return sorted((r for r in rows if isinstance(r,dict) and _ts(r) is not None), key=lambda r:_ts(r) or 0)
+def _series(dataset: dict[str, Any], name: str) -> list[dict[str, Any]]:
+    raw=dataset.get("data") if isinstance(dataset,dict) and dataset.get("status")=="ok" else []
+    schemas={
+        "taker_volume": ("ts","sellVol","buyVol"),
+        "open_interest_history": ("ts","oi","oiCcy","oiUsd"),
+        "long_short_accounts": ("ts","ratio"),
+        "top_trader_accounts": ("ts","longShortAcctRatio"),
+        "top_trader_positions": ("ts","longShortPosRatio"),
+    }
+    normalized=[]
+    for r in raw or []:
+        if isinstance(r,dict):
+            normalized.append(r)
+        elif isinstance(r,(list,tuple)) and name in schemas and len(r)>=len(schemas[name]):
+            normalized.append(dict(zip(schemas[name],r)))
+    return sorted((r for r in normalized if _ts(r) is not None), key=lambda r:_ts(r) or 0)
 
 def _nearest(rows: list[dict[str, Any]], target: int, tol: int) -> dict[str, Any] | None:
     valid=[r for r in rows if abs((_ts(r) or 0)-target)<=tol]
@@ -42,7 +55,7 @@ def _metric_change(rows: list[dict[str, Any]], key_options: tuple[str,...], targ
 
 def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]]:
     rubik=snapshot.get("rubik",{})
-    series={name:_series(ds) for name,ds in rubik.items()}
+    series={name:_series(ds,name) for name,ds in rubik.items()}
     candle5=snapshot.get("candles",{}).get("5m",[])
     closed=[c for c in candle5 if c.get("confirmed")]
     if not closed: return {tf:{"status":"insufficient_history"} for tf in WINDOWS_MS}
@@ -66,7 +79,8 @@ def build_derivative_windows(snapshot: dict[str, Any]) -> dict[str,dict[str,Any]
         net0=b0-s0 if b0 is not None and s0 is not None else None
         row["taker_net_change_pct"]=(row["taker_net_volume"]/abs(net0)-1)*100 if row["taker_net_volume"] is not None and net0 not in (None,0) else None
         for metric, dataset in (("long_short_accounts","long_short_accounts"),("top_trader_accounts","top_trader_accounts"),("top_trader_positions","top_trader_positions")):
-            current,pct=_metric_change(series.get(dataset,[]),("ratio","longShortRatio","longRatio","long_short_ratio"),now-duration,TOLERANCE_MS[tf],now)
+            keys={"long_short_accounts":("ratio",),"top_trader_accounts":("longShortAcctRatio",),"top_trader_positions":("longShortPosRatio",)}[dataset]
+            current,pct=_metric_change(series.get(dataset,[]),keys,now-duration,TOLERANCE_MS[tf],now)
             row[metric+"_ratio"]=current; row[metric+"_change_pct"]=pct
         windows[tf]=row
     return windows
