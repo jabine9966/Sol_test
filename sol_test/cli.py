@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from .collector import OKXCollector
 from .config import TIMEFRAMES, TEMP_DATA_DIR
 from .history import append_derivatives_sample, summarize_derivative_windows
-from .indicators import timeframe_summary
+from .indicators import timeframe_summary\nfrom .indicator_engine import build_indicator_snapshot
 from .quality import validate_snapshot
 from .report import write_report
 from .storage import cleanup_temp_files, ensure_dirs, write_json_atomic
@@ -26,6 +26,7 @@ def run(refresh: bool = False) -> int:
         if not quality["ok"]:
             raise RuntimeError("Data validation failed: " + "; ".join(quality["errors"]))
         summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
+        indicator_series = {tf: build_indicator_snapshot(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
         derivative_history = append_derivatives_sample(snapshot)
         derivative_windows = summarize_derivative_windows(derivative_history)
 
@@ -35,9 +36,11 @@ def run(refresh: bool = False) -> int:
         ledger = SignalLedger()
         monitor_counts = SignalMonitor(ledger).process(
             snapshot["candles"]["5m"], entry_evaluators=plugins.entry_monitor_evaluators(),
-            monitor_context={"derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}})
+            monitor_context={"derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")},
+                            "indicator_series": indicator_series.get("5m", {})})
 
         shared_snapshot = {"candles": snapshot["candles"], "summaries": summaries,
+                           "indicator_series": indicator_series,
                            "derivatives": {key: snapshot.get(key, []) for key in ("funding_rate", "open_interest", "ticker")}}
         new_signals, scan_errors = plugins.scan(shared_snapshot)
         registered, ignored = 0, 0
@@ -71,8 +74,8 @@ def run(refresh: bool = False) -> int:
         note += f"；本次新登记信号 {registered}，重复/拒绝 {ignored}"
         write_json_atomic(TEMP_DATA_DIR / "latest_snapshot.json",
                          {"saved_at": datetime.now(timezone.utc).isoformat(), "snapshot": snapshot,
-                          "summaries": summaries, "derivative_windows": derivative_windows,
-                          "quality": quality, "monitor_counts": monitor_counts,
+                          "summaries": summaries, "indicator_series": indicator_series,
+                          "derivative_windows": derivative_windows, "quality": quality, "monitor_counts": monitor_counts,
                           "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
         status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
         write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
