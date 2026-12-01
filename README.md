@@ -21,5 +21,5 @@
 - 仅清理临时文件：python -m sol_test --cleanup-only
 - 临时行情缓存、滚动衍生数据和请求审计日志位于 data/tmp/，已加入 .gitignore，不会提交。
 - 信号状态暂存在本地 data/signals/，后续再确定跨运行环境的持久化方案。
-- 当前没有自动运行、定时任务或 GitHub Actions workflow。
+- 策略模块放在 sol_test/strategies/，文件名以 _strategy.py 结尾，并提供 create_plugin() 工厂函数。\n- 每次手动运行先监测已有信号，再扫描新策略信号，独立更新信号日志和统计。\n- 当前没有自动运行、定时任务或 GitHub Actions workflow。
 - 运行成功后，README 报告更新仅发生在本地工作副本；需要用户手动提交/推送后，GitHub 页面才会同步。
