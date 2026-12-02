@@ -2,30 +2,30 @@
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="450" y="28" font-size="21" font-family="Arial,sans-serif" text-anchor="middle" fill="#222">主动买卖净量变化对比 (USDT)</text>
 <line x1="115.0" y1="52" x2="115.0" y2="310" stroke="#e6e6e6"/>
-<text x="115.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-3.56M</text>
+<text x="115.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-3.21M</text>
 <line x1="296.2" y1="52" x2="296.2" y2="310" stroke="#e6e6e6"/>
-<text x="296.2" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-1.78M</text>
+<text x="296.2" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-1.61M</text>
 <line x1="477.5" y1="52" x2="477.5" y2="310" stroke="#e6e6e6"/>
 <text x="477.5" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+0.00M</text>
 <line x1="658.8" y1="52" x2="658.8" y2="310" stroke="#e6e6e6"/>
-<text x="658.8" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+1.78M</text>
+<text x="658.8" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+1.61M</text>
 <line x1="840.0" y1="52" x2="840.0" y2="310" stroke="#e6e6e6"/>
-<text x="840.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+3.56M</text>
+<text x="840.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+3.21M</text>
 <line x1="477.5" y1="52" x2="477.5" y2="310" stroke="#777" stroke-width="1.5"/>
 <text x="72" y="95" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">5m</text>
-<rect x="405.4" y="78" width="72.1" height="24" rx="3" fill="#d84b4b"/>
-<text x="397.4" y="95" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-708.0K</text>
+<rect x="462.9" y="78" width="14.6" height="24" rx="3" fill="#d84b4b"/>
+<text x="454.9" y="95" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-129.1K</text>
 <text x="72" y="143" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">15m</text>
-<rect x="398.1" y="126" width="79.4" height="24" rx="3" fill="#d84b4b"/>
-<text x="390.1" y="143" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-779.8K</text>
+<rect x="409.3" y="126" width="68.2" height="24" rx="3" fill="#d84b4b"/>
+<text x="401.3" y="143" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-604.1K</text>
 <text x="72" y="191" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">30m</text>
-<rect x="380.4" y="174" width="97.1" height="24" rx="3" fill="#d84b4b"/>
-<text x="372.4" y="191" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-953.2K</text>
+<rect x="477.5" y="174" width="23.6" height="24" rx="3" fill="#2e9b63"/>
+<text x="509.1" y="191" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+209.0K</text>
 <text x="72" y="239" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">1H</text>
-<rect x="374.2" y="222" width="103.3" height="24" rx="3" fill="#d84b4b"/>
-<text x="366.2" y="239" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-1.01M</text>
+<rect x="477.5" y="222" width="100.5" height="24" rx="3" fill="#2e9b63"/>
+<text x="586.0" y="239" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+890.3K</text>
 <text x="72" y="287" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">2H</text>
-<rect x="115.0" y="270" width="362.5" height="24" rx="3" fill="#d84b4b"/>
-<text x="107.0" y="287" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-3.56M</text>
+<rect x="477.5" y="270" width="362.5" height="24" rx="3" fill="#2e9b63"/>
+<text x="848.0" y="287" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+3.21M</text>
 <text x="450" y="342" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#555">正值 = 主动买入占优；负值 = 主动卖出占优</text>
 </svg>
