@@ -2,30 +2,30 @@
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="450" y="28" font-size="21" font-family="Arial,sans-serif" text-anchor="middle" fill="#222">主动买卖净量变化对比 (USDT)</text>
 <line x1="115.0" y1="52" x2="115.0" y2="310" stroke="#e6e6e6"/>
-<text x="115.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-2.75M</text>
+<text x="115.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-10.87M</text>
 <line x1="296.2" y1="52" x2="296.2" y2="310" stroke="#e6e6e6"/>
-<text x="296.2" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-1.37M</text>
+<text x="296.2" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">-5.44M</text>
 <line x1="477.5" y1="52" x2="477.5" y2="310" stroke="#e6e6e6"/>
 <text x="477.5" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+0.00M</text>
 <line x1="658.8" y1="52" x2="658.8" y2="310" stroke="#e6e6e6"/>
-<text x="658.8" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+1.37M</text>
+<text x="658.8" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+5.44M</text>
 <line x1="840.0" y1="52" x2="840.0" y2="310" stroke="#e6e6e6"/>
-<text x="840.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+2.75M</text>
+<text x="840.0" y="48" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#666">+10.87M</text>
 <line x1="477.5" y1="52" x2="477.5" y2="310" stroke="#777" stroke-width="1.5"/>
 <text x="72" y="95" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">5m</text>
-<rect x="477.5" y="78" width="180.4" height="24" rx="3" fill="#2e9b63"/>
-<text x="665.9" y="95" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+1.37M</text>
+<rect x="477.5" y="78" width="4.0" height="24" rx="3" fill="#2e9b63"/>
+<text x="489.5" y="95" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+118.6K</text>
 <text x="72" y="143" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">15m</text>
-<rect x="477.5" y="126" width="24.2" height="24" rx="3" fill="#2e9b63"/>
-<text x="509.7" y="143" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+183.1K</text>
+<rect x="477.5" y="126" width="4.1" height="24" rx="3" fill="#2e9b63"/>
+<text x="489.6" y="143" font-size="14" font-family="Arial,sans-serif" text-anchor="start" fill="#222">+122.2K</text>
 <text x="72" y="191" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">30m</text>
-<rect x="347.5" y="174" width="130.0" height="24" rx="3" fill="#d84b4b"/>
-<text x="339.5" y="191" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-985.2K</text>
+<rect x="172.9" y="174" width="304.6" height="24" rx="3" fill="#d84b4b"/>
+<text x="164.9" y="191" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-9.14M</text>
 <text x="72" y="239" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">1H</text>
 <rect x="115.0" y="222" width="362.5" height="24" rx="3" fill="#d84b4b"/>
-<text x="107.0" y="239" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-2.75M</text>
+<text x="107.0" y="239" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-10.87M</text>
 <text x="72" y="287" font-size="15" font-family="Arial,sans-serif" text-anchor="end" fill="#333">2H</text>
-<rect x="436.6" y="270" width="40.9" height="24" rx="3" fill="#d84b4b"/>
-<text x="428.6" y="287" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-309.9K</text>
+<rect x="289.9" y="270" width="187.6" height="24" rx="3" fill="#d84b4b"/>
+<text x="281.9" y="287" font-size="14" font-family="Arial,sans-serif" text-anchor="end" fill="#222">-5.63M</text>
 <text x="450" y="342" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" fill="#555">正值 = 主动买入占优；负值 = 主动卖出占优</text>
 </svg>
