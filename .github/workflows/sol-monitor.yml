@@ -1,6 +1,12 @@
 name: SOL multi-horizon research
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'sol_test/**'
+      - '.github/workflows/sol-monitor.yml'
+      - 'pyproject.toml'
   schedule:
     # UTC minute marks are also :01/:16/:31/:46 Beijing time.
     - cron: '1,16,31,46 * * * *'
@@ -26,7 +32,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add README.md state
+          git add README.md state report
           if ! git diff --cached --quiet; then
             git commit -m 'chore: update SOL report and state'
             git push origin HEAD:main
