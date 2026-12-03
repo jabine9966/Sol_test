@@ -1,6 +1,6 @@
 # SOL 永续合约多维度预测与模拟交易报告
 
-> 更新时间（北京时间）：2026-12-04 07:36:50 · OKX SOL-USDT-SWAP · 模拟模式
+> 更新时间（北京时间）：2026-12-04 07:37:32 · OKX SOL-USDT-SWAP · 模拟模式
 
 ## 1. 最新预测与交易指令
 
@@ -23,12 +23,12 @@
 |---|---:|---|
 | trend | 1 | {'score': 1, 'ma20': 68.4275, 'ma60': 66.82316666666667, 'ema9': 69.36523726777075, 'ema21': 68.7026722679432} |
 | momentum | 0 | {'score': 0, 'rsi14': 53.52366356192352, 'macd_hist': 0.0358278160271861, 'bollinger': {'mid': 68.4275, 'upper': 71.05779180890637, 'lower': 65.79720819109362}} |
-| derivatives_position | -1 | {'score': -1, 'oi_delta': -41111.10000000149, 'oi_previous_available': True} |
-| aggressive_flow | -1 | {'score': -1} |
+| derivatives_position | 1 | {'score': 1, 'oi_delta': 631.1800000001676, 'oi_previous_available': True} |
+| aggressive_flow | 1 | {'score': 1} |
 | sentiment_positioning | -1 | {'score': -1, 'funding_rate': 0.0001} |
 | volatility_risk | — | {'atr14': 0.8463823097733066, 'bollinger_width': 0.07687820858299305} |
-| order_book | -1 | {'score': -1, 'snapshot_ts': '1796341018102'} |
-| meta | — | {'close': 69.11, 'candle_ts': 1796339700000} |
+| order_book | -1 | {'score': -1, 'snapshot_ts': '1796341060402'} |
+| meta | — | {'close': 69.03, 'candle_ts': 1796339700000} |
 | atr_by_horizon | — | {'2h': 1.8138614184922588, '4h': 2.1660565817703503} |
 | multi_timeframe | — | {'15m': {'close': 68.91, 'trend': {'score': 1, 'ma20': 68.4275, 'ma60': 66.82316666666667, 'ema9': 69.36523726777075, 'ema21': 68.7026722679432}, 'momentum': {' |
 
