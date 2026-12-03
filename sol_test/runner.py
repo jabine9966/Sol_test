@@ -8,45 +8,50 @@ from .simulation import open_trade,validate
 from .persistence import load,save
 def chart(path,title,labels,values,suffix=""):
  w,h=760,250;left,right,top,bottom=65,20,42,45;lo=min(values+[0]);hi=max(values+[0]);span=(hi-lo) or 1
- bars=[];slot=(w-left-right)/max(1,len(values));
+ bars=[];slot=(w-left-right)/max(1,len(values))
  for i,(lab,val) in enumerate(zip(labels,values)):
-  bh=(h-top-bottom)*abs(val)/span; x=left+i*slot+slot*.18; y=top+(h-top-bottom)*(hi-max(val,0))/span if val>=0 else top+(h-top-bottom)*hi/span
+  bh=(h-top-bottom)*abs(val)/span;x=left+i*slot+slot*.18;y=top+(h-top-bottom)*(hi-max(val,0))/span if val>=0 else top+(h-top-bottom)*hi/span
   bars.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{slot*.64:.1f}" height="{max(1,bh):.1f}" fill="{"#16a34a" if val>=0 else "#dc2626"}"/><text x="{x+slot*.32:.1f}" y="{h-18}" text-anchor="middle" font-size="12">{lab}</text><text x="{x+slot*.32:.1f}" y="{max(15,y-5):.1f}" text-anchor="middle" font-size="11">{val:.2f}{suffix}</text>')
  svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="100%" height="100%" fill="#fff"/><text x="{left}" y="25" font-size="17" font-weight="bold">{title}</text><line x1="{left}" y1="{h-bottom}" x2="{w-right}" y2="{h-bottom}" stroke="#777"/>{"".join(bars)}</svg>'
  (ROOT/path).parent.mkdir(parents=True,exist_ok=True);(ROOT/path).write_text(svg,encoding="utf-8")
 def main():
- state=load();now=int(time.time()*1000);api=OKX();cs={}
+ state=load();state.setdefault("market_snapshot",{});now=int(time.time()*1000);api=OKX();cs={}
  try:
   for tf in TFS:cs[tf]=api.candles(tf,100)
-  d=api.derivatives();closed=[c for c in cs["15m"] if c.confirm];closed5=[c for c in cs["5m"] if c.confirm]
+  d=api.derivatives();d["previous_oi"]=state["market_snapshot"].get("oi")
+  closed=[c for c in cs["15m"] if c.confirm];closed5=[c for c in cs["5m"] if c.confirm]
   if len(closed)<70 or now-closed[-1].ts>30*60*1000:raise DataUnavailable("15m confirmed candle data insufficient or stale")
   if not closed5 or now-closed5[-1].ts>10*60*1000:raise DataUnavailable("5m validation data missing or stale")
   if any(not d.get(k) for k in ("open_interest","funding","mark","book","taker","ratio")):raise DataUnavailable("required derivative feed missing")
-  dims=analyze(cs["15m"],d);dims["multi_timeframe"]={tf:{"close":analyze(cs[tf],d)["meta"]["close"],"trend":analyze(cs[tf],d)["trend"],"momentum":analyze(cs[tf],d)["momentum"]} for tf in ("15m","30m","1H","2H","4H")}
+  dims=analyze(cs["15m"],d)
+  dims["multi_timeframe"]={tf:{"close":analyze(cs[tf],d)["meta"]["close"],"trend":analyze(cs[tf],d)["trend"],"momentum":analyze(cs[tf],d)["momentum"]} for tf in ("15m","30m","1H","2H","4H")}
   validate(state,{"2h":cs["5m"],"4h":cs["5m"]},now)
   preds=[]
   for h in HORIZONS:
    p=predict(dims,h,state,now);preds.append(p);state["predictions"].append(p);t=open_trade(p)
    if t and not any(x["horizon"]==h and x["status"]=="OPEN" for x in state["trades"].values()):state["trades"][t["trade_id"]]=t
+  state["predictions"]=state["predictions"][-500:]
+  current_oi=float(d["open_interest"][0].get("oi",0));state["market_snapshot"]={"oi":current_oi,"updated_at_ms":now}
   quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now
-  labels=list(("5m","15m","30m","1H","2H","4H"));returns=[]
+  labels=["5m","15m","30m","1H","2H","4H"];returns=[]
   for tf in labels:
    z=[c for c in cs[tf] if c.confirm];returns.append((z[-1].close/z[-2].close-1)*100 if len(z)>1 else 0)
   chart("report/multitimeframe_returns.svg","SOL price change by timeframe",labels,returns,"%")
-  oi=float(d["open_interest"][0].get("oi",0));chart("report/derivatives_oi.svg","Latest open interest snapshot",["SOL OI"],[oi])
+  previous=d.get("previous_oi");oi_change=(current_oi/float(previous)-1)*100 if previous else 0
+  chart("report/derivatives_oi.svg","Open interest change since previous run",["OI Δ"],[oi_change],"%")
   tak=d["taker"][0];buy=float(tak[1]);sell=float(tak[2]);chart("report/taker_flow.svg","Taker buy / sell volume",["Buy","Sell"],[buy,-sell])
   render(state,preds,dims,quality,now);save(state)
  except Exception as e:
   quality={"ok":False,"message":str(e)};state["data_quality"]=quality
   preds=[{"horizon":h,"direction":"BLOCK","entry_price":0,"take_profit":None,"stop_loss":None,"probability_tp":None,"samples":0,"reason":"数据异常，阻断新交易"} for h in HORIZONS]
-  render(state,preds,{},quality,now);save(state);raise
+  render(state,preds,{},quality,now);save(state);print("BLOCK:",e)
 def render(s,ps,d,q,now):
  dt=datetime.fromtimestamp(now/1000,timezone.utc)+timedelta(hours=8)
  L=["# SOL 永续合约多维度预测与模拟交易报告","",f"> 更新时间（北京时间）：{dt:%Y-%m-%d %H:%M:%S} · OKX SOL-USDT-SWAP · 模拟模式","","## 1. 最新预测与交易指令","","| 周期 | 方向 | 入场参考价 | 止盈 | 止损 | TP概率 | 样本 | 说明 |","|---|---|---:|---:|---:|---:|---:|---|"]
  for p in ps:
   prob=f'{p["probability_tp"]:.1%}' if p["probability_tp"] is not None else "样本不足"
   L.append(f'| {p["horizon"]} | **{p["direction"]}** | {p["entry_price"]:.2f} | {p["take_profit"]:.2f} | {p["stop_loss"]:.2f} | {prob} | {p["samples"]} | {p["reason"]} |' if p["take_profit"] else f'| {p["horizon"]} | **{p["direction"]}** | — | — | — | 样本不足 | {p["samples"]} | {p["reason"]} |')
- L += ["","## 2. 多周期行情与衍生品图表","","![多周期价格变化](report/multitimeframe_returns.svg)","","![持仓量快照](report/derivatives_oi.svg)","","![主动买卖量](report/taker_flow.svg)","","## 3. 六维市场分析","","| 维度 | 分值 | 关键数据 |","|---|---:|---|"]
+ L += ["","## 2. 多周期行情与衍生品图表","","![多周期价格变化](report/multitimeframe_returns.svg)","","![持仓量变化](report/derivatives_oi.svg)","","![主动买卖量](report/taker_flow.svg)","","## 3. 六维市场分析","","| 维度 | 分值 | 关键数据 |","|---|---:|---|"]
  for k,v in d.items():
   if isinstance(v,dict):L.append(f'| {k} | {v.get("score","—")} | {str(v)[:160]} |')
  L += ["","## 4. 模拟交易账本","","| 周期 | 方向 | 入场 | TP | SL | 状态/结果 | 策略版本 |","|---|---|---:|---:|---:|---|---|"]
