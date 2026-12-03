@@ -24,6 +24,8 @@ def main():
   if not closed5 or now-closed5[-1].ts>10*60*1000:raise DataUnavailable("5m validation data missing or stale")
   if any(not d.get(k) for k in ("open_interest","funding","mark","book","taker","ratio")):raise DataUnavailable("required derivative feed missing")
   dims=analyze(cs["15m"],d)
+  dims["atr_by_horizon"]={"2h":analyze(cs["2H"],d)["volatility_risk"]["atr14"],"4h":analyze(cs["4H"],d)["volatility_risk"]["atr14"]}
+  dims["meta"]["close"]=float(d["ticker"][0]["last"])
   dims["multi_timeframe"]={tf:{"close":analyze(cs[tf],d)["meta"]["close"],"trend":analyze(cs[tf],d)["trend"],"momentum":analyze(cs[tf],d)["momentum"]} for tf in ("15m","30m","1H","2H","4H")}
   validate(state,{"2h":cs["5m"],"4h":cs["5m"]},now)
   preds=[]
