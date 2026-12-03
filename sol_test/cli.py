@@ -11,7 +11,7 @@ from .indicators import timeframe_summary
 from .indicator_engine import build_indicator_snapshot
 from .quality import validate_snapshot
 from .report import write_report
-from .storage import cleanup_temp_files, ensure_dirs, write_json_atomic
+from .storage import cleanup_temp_files, ensure_dirs, read_json, write_json_atomic
 from .plugins.manager import PluginManager
 from .signals import SignalLedger
 from .monitor import SignalMonitor
@@ -117,7 +117,8 @@ def run(refresh: bool = False) -> int:
                           "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
         status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
         write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
-                    derivatives_windows=derivative_windows, strategy_market_states=current_states,\n                    indicator_diagnostics=indicator_diagnostics,
+                    derivatives_windows=derivative_windows, strategy_market_states=current_states,
+                    indicator_diagnostics=indicator_diagnostics,
                     active_signals=active_signal_rows)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
