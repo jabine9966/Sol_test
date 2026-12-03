@@ -55,7 +55,17 @@ jobs:
               should_run = 0 <= age_seconds < 15 * 60 and state.get("last_schedule_slot") != slot_id
               print(f"Beijing time: {now.isoformat()}, target slot: {slot_id}, age: {age_seconds:.0f}s")
           else:
-              print(f"Non-scheduled event ({event}); run immediately.")
+              now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
+              slots = (1, 16, 31, 46)
+              eligible = [minute for minute in slots if minute <= now.minute]
+              if eligible:
+                  target = now.replace(minute=eligible[-1], second=0, microsecond=0)
+              else:
+                  target = now.replace(minute=46, second=0, microsecond=0) - datetime.timedelta(hours=1)
+              age_seconds = (now - target).total_seconds()
+              if 0 <= age_seconds < 15 * 60:
+                  slot_id = target.strftime("%Y%m%d%H%M")
+              print(f"Non-scheduled event ({event}); run immediately; slot marker: {slot_id or 'none'}.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"run={str(should_run).lower()}\n")
               output.write(f"slot={slot_id}\n")
