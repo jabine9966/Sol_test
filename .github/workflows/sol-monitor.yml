@@ -43,7 +43,7 @@ jobs:
 
           event = os.environ.get("EVENT_NAME", "")
           try:
-              event_inputs = json.loads(os.environ.get("EVENT_INPUTS", "{}") or "{}")
+              event_inputs = json.loads(os.environ.get("EVENT_INPUTS", "{}") or "{}") or {}
           except json.JSONDecodeError:
               event_inputs = {}
           requested_slot = str(event_inputs.get("schedule_slot", "")).strip()
