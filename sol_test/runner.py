@@ -1,3 +1,4 @@
+import os
 import time
 from datetime import datetime,timezone,timedelta
 from .config import TFS,HORIZONS,REPORT,ROOT
@@ -40,7 +41,7 @@ def main():
   state["predictions"]=state["predictions"][-500:];state["events"]=state["events"][-2000:]
   state["strategy_registry"]={h:{"version":HORIZON_MODELS[h]["version"],"status":"active"} for h in HORIZONS}
   current_oi=float(d["open_interest"][0].get("oi",0));state["market_snapshot"]={"oi":current_oi,"updated_at_ms":now}
-  quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown}
+  quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown};schedule_slot=os.environ.get("SCHEDULE_SLOT");state["last_schedule_slot"]=schedule_slot if schedule_slot else state.get("last_schedule_slot")
   labels=["5m","15m","30m","1H","2H","4H"];returns=[]
   for tf in labels:
    z=[c for c in cs[tf] if c.confirm];returns.append((z[-1].close/z[-2].close-1)*100 if len(z)>1 else 0)
@@ -72,5 +73,5 @@ def render(s,ps,d,q,now):
  L += ["","","## 5. 模拟交易账本","","| 周期 | 方向 | 入场 | TP | SL | 状态/结果 | 策略版本 |","|---|---|---:|---:|---:|---|---|"]
  for t in list(s["trades"].values())[-30:]:L.append(f'| {t["horizon"]} | {t["direction"]} | {t["entry_price"]:.2f} | {t["take_profit"]:.2f} | {t["stop_loss"]:.2f} | {t.get("outcome") or t["status"]} | {t["strategy_version"]} |')
  if not s["trades"]:L.append("| — | — | — | — | — | 暂无模拟交易 | — |")
- L += ["","","## 6. 策略版本与优化审计","","- 2h/4h策略版本独立登记，当前均为 1.0.0。","- 自动优化模式：AUTO；验收门槛已建立，但自动候选生成与样本外回测流程尚未上线，当前不会自动修改策略。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 7. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 自动运行：北京时间每小时 :01、:16、:31、:46。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测、事件和模拟交易保存在 state/system_state.json。","- 本次策略优化：无策略变更。"]
+ L += ["","","## 6. 策略版本与优化审计","","- 2h/4h策略版本独立登记，当前均为 1.0.0。","- 自动优化模式：AUTO；验收门槛已建立，但自动候选生成与样本外回测流程尚未上线，当前不会自动修改策略。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 7. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 计划运行：北京时间每小时 :01、:16、:31、:46；若GitHub调度延迟，备用触发会在15分钟窗口内补跑，每个时段最多执行一次。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测、事件和模拟交易保存在 state/system_state.json。","- 本次策略优化：无策略变更。"]
  tmp=REPORT.with_suffix(".tmp");tmp.write_text("\n".join(L)+"\n",encoding="utf-8");tmp.replace(REPORT)

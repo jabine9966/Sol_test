@@ -9,7 +9,8 @@ on:
       - 'pyproject.toml'
   schedule:
     # UTC minute marks are also :01/:16/:31/:46 Beijing time.
-    - cron: '1,16,31,46 * * * *'
+    # Primary slots plus 5-minute recovery checks; Python gate runs analysis only once per slot.
+    - cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -23,12 +24,55 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Check scheduled slot and avoid duplicate analysis
+        id: schedule_guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          from pathlib import Path
+
+          event = os.environ.get("EVENT_NAME", "")
+          should_run = event != "schedule"
+          slot_id = ""
+          if event == "schedule":
+              now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
+              slots = (1, 16, 31, 46)
+              eligible = [minute for minute in slots if minute <= now.minute]
+              if eligible:
+                  target = now.replace(minute=eligible[-1], second=0, microsecond=0)
+              else:
+                  target = now.replace(minute=46, second=0, microsecond=0) - datetime.timedelta(hours=1)
+              age_seconds = (now - target).total_seconds()
+              slot_id = target.strftime("%Y%m%d%H%M")
+              try:
+                  state = json.loads(Path("state/system_state.json").read_text(encoding="utf-8"))
+              except (FileNotFoundError, json.JSONDecodeError, OSError):
+                  state = {}
+              should_run = 0 <= age_seconds < 15 * 60 and state.get("last_schedule_slot") != slot_id
+              print(f"Beijing time: {now.isoformat()}, target slot: {slot_id}, age: {age_seconds:.0f}s")
+          else:
+              print(f"Non-scheduled event ({event}); run immediately.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"run={str(should_run).lower()}\\n")
+              output.write(f"slot={slot_id}\\n")
+          print(f"Analysis required: {should_run}")
+          PY
       - uses: actions/setup-python@v5
+        if: steps.schedule_guard.outputs.run == 'true'
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s sol_test/tests -v
+        if: steps.schedule_guard.outputs.run == 'true'
       - run: python -m sol_test
+        if: steps.schedule_guard.outputs.run == 'true'
+        env:
+          SCHEDULE_SLOT: ${{ steps.schedule_guard.outputs.slot }}
       - name: Persist README and state
+        if: steps.schedule_guard.outputs.run == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
