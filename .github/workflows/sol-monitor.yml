@@ -59,7 +59,7 @@ jobs:
           if [ -f data/tmp/request_guard_state.json ]; then
             git add -f data/tmp/request_guard_state.json
           fi
-          # Keep only the rolling 24-hour derivatives sample used for window comparisons.
+          # Persist previous indicator readings for run-to-run comparison.\n          if [ -f data/signals/indicator_tracking.json ]; then\n            git add -f data/signals/indicator_tracking.json\n          fi\n          # Keep only the rolling 24-hour derivatives sample used for window comparisons.
           if [ -f data/tmp/derivatives_history.jsonl ]; then
             git add -f data/tmp/derivatives_history.jsonl
           fi
