@@ -34,7 +34,7 @@ class Tests(unittest.TestCase):
         step=5*60*1000
         start=(1796000000000//step)*step
         candles=[Candle(start+i*step,100,102,99,101,10,10,True) for i in range(70)]
-        candles[40]=Candle(candles[40].ts+step,*[candles[40].open,candles[40].high,candles[40].low,candles[40].close,candles[40].volume,candles[40].volume_ccy],True)
+        candles=[Candle(x.ts+(step if i>=40 else 0),x.open,x.high,x.low,x.close,x.volume,x.volume_ccy,x.confirm) for i,x in enumerate(candles)]
         with self.assertRaises(DataQualityError):
             _check_candles("5m",candles,start+69*step+60_000)
     def test_quality_rejects_invalid_ohlc(self):
