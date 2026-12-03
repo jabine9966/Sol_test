@@ -7,6 +7,7 @@ from .analysis import analyze
 from .strategy import predict,HORIZON_MODELS
 from .simulation import open_trade,validate
 from .persistence import load,save
+from .quality import validate_market_data
 def chart(path,title,labels,values,suffix=""):
  w,h=760,250;left,right,top,bottom=65,20,42,45;lo=min(values+[0]);hi=max(values+[0]);span=(hi-lo) or 1
  bars=[];slot=(w-left-right)/max(1,len(values))
@@ -20,10 +21,7 @@ def main():
  try:
   for tf in TFS:cs[tf]=api.candles(tf,100)
   d=api.derivatives();d["previous_oi"]=state["market_snapshot"].get("oi")
-  closed=[c for c in cs["15m"] if c.confirm];closed5=[c for c in cs["5m"] if c.confirm]
-  if len(closed)<70 or now-closed[-1].ts>30*60*1000:raise DataUnavailable("15m confirmed candle data insufficient or stale")
-  if not closed5 or now-closed5[-1].ts>10*60*1000:raise DataUnavailable("5m validation data missing or stale")
-  if any(not d.get(k) for k in ("open_interest","funding","mark","book","taker","ratio","ticker")):raise DataUnavailable("required derivative feed missing")
+  quality=validate_market_data(cs,d,now)
   dims=analyze(cs["15m"],d)
   dims["atr_by_horizon"]={"2h":analyze(cs["2H"],d)["volatility_risk"]["atr14"],"4h":analyze(cs["4H"],d)["volatility_risk"]["atr14"]}
   dims["meta"]["close"]=float(d["ticker"][0]["last"])
@@ -41,7 +39,7 @@ def main():
   state["predictions"]=state["predictions"][-500:];state["events"]=state["events"][-2000:]
   state["strategy_registry"]={h:{"version":HORIZON_MODELS[h]["version"],"status":"active"} for h in HORIZONS}
   current_oi=float(d["open_interest"][0].get("oi",0));state["market_snapshot"]={"oi":current_oi,"updated_at_ms":now}
-  quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown};schedule_slot=os.environ.get("SCHEDULE_SLOT");state["last_schedule_slot"]=schedule_slot if schedule_slot else state.get("last_schedule_slot")
+  state["data_quality"]=quality;state["last_successful_run_ms"]=now;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown};schedule_slot=os.environ.get("SCHEDULE_SLOT");state["last_schedule_slot"]=schedule_slot if schedule_slot else state.get("last_schedule_slot")
   labels=["5m","15m","30m","1H","2H","4H"];returns=[]
   for tf in labels:
    z=[c for c in cs[tf] if c.confirm];returns.append((z[-1].close/z[-2].close-1)*100 if len(z)>1 else 0)
