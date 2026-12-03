@@ -57,8 +57,8 @@ jobs:
           else:
               print(f"Non-scheduled event ({event}); run immediately.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"run={str(should_run).lower()}\\n")
-              output.write(f"slot={slot_id}\\n")
+              output.write(f"run={str(should_run).lower()}\n")
+              output.write(f"slot={slot_id}\n")
           print(f"Analysis required: {should_run}")
           PY
       - uses: actions/setup-python@v5
