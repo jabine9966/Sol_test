@@ -76,7 +76,7 @@ def render(s,ps,d,q,now):
   stamp=datetime.fromtimestamp(item["latest_ts"]/1000,timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
   L.append(f'| {tf} | {item["confirmed"]} | {stamp} | {item["gap_count"]} |')
  if not q.get("candles"):L.append("| — | — | 未完成 | — |")
- L += ["","### 衍生品数据时间检查","","| 数据项 | 最新数据时间（UTC） |","|---|---|"]
+ L += ["","### 衍生品数据时间检查","","| 数据项 | 接口时间字段（UTC） |","|---|---|"]
  for name,item in q.get("derivatives",{}).items():
   stamp=datetime.fromtimestamp(item["ts"]/1000,timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if item.get("ts") else "接口未提供时间戳"
   L.append(f"| {name} | {stamp} |")
