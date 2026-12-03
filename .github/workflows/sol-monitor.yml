@@ -1,0 +1,33 @@
+name: SOL multi-horizon research
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC minute marks are also :01/:16/:31/:46 Beijing time.
+    - cron: '1,16,31,46 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: sol-test-main-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s sol_test/tests -v
+      - run: python -m sol_test
+      - name: Persist README and state
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md state
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: update SOL report and state'
+            git push origin HEAD:main
+          fi

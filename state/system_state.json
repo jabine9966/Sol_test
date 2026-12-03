@@ -1,0 +1,6 @@
+{
+ "schema_version":1,"trades":{},"predictions":[],
+ "strategy_registry":{"consensus":{"version":"1.0.0","status":"active"}},
+ "optimization_audit":[],"last_successful_run_ms":null,
+ "data_quality":{"ok":false,"message":"等待新系统首轮运行"}
+}
