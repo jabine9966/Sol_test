@@ -15,7 +15,7 @@ def chart(path,title,labels,values,suffix=""):
  svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="100%" height="100%" fill="#fff"/><text x="{left}" y="25" font-size="17" font-weight="bold">{title}</text><line x1="{left}" y1="{h-bottom}" x2="{w-right}" y2="{h-bottom}" stroke="#777"/>{"".join(bars)}</svg>'
  (ROOT/path).parent.mkdir(parents=True,exist_ok=True);(ROOT/path).write_text(svg,encoding="utf-8")
 def main():
- state=load();state.setdefault("market_snapshot",{});state.setdefault("events",[]);now=int(time.time()*1000);api=OKX();cs={}
+ state=load();state.setdefault("market_snapshot",{});state.setdefault("events",[]);now=int(time.time()*1000);api=OKX(state.get("request_guard",{}));cs={}
  try:
   for tf in TFS:cs[tf]=api.candles(tf,100)
   d=api.derivatives();d["previous_oi"]=state["market_snapshot"].get("oi")
@@ -40,7 +40,7 @@ def main():
   state["predictions"]=state["predictions"][-500:];state["events"]=state["events"][-2000:]
   state["strategy_registry"]={h:{"version":HORIZON_MODELS[h]["version"],"status":"active"} for h in HORIZONS}
   current_oi=float(d["open_interest"][0].get("oi",0));state["market_snapshot"]={"oi":current_oi,"updated_at_ms":now}
-  quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now
+  quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown}
   labels=["5m","15m","30m","1H","2H","4H"];returns=[]
   for tf in labels:
    z=[c for c in cs[tf] if c.confirm];returns.append((z[-1].close/z[-2].close-1)*100 if len(z)>1 else 0)
@@ -50,7 +50,7 @@ def main():
   tak=d["taker"][0];sell=float(tak[1]);buy=float(tak[2]);chart("report/taker_flow.svg","Taker buy / sell volume",["Buy","Sell"],[buy,-sell])
   render(state,preds,dims,quality,now);save(state)
  except Exception as e:
-  quality={"ok":False,"message":str(e)};state["data_quality"]=quality
+  quality={"ok":False,"message":str(e)};state["data_quality"]=quality;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown}
   preds=[{"horizon":h,"direction":"BLOCK","entry_price":0,"take_profit":None,"stop_loss":None,"probability_tp":None,"samples":0,"reason":"数据异常，阻断新交易"} for h in HORIZONS]
   render(state,preds,{},quality,now);save(state);print("BLOCK:",e)
 def render(s,ps,d,q,now):

@@ -3,7 +3,7 @@ from collections import defaultdict
 from .config import BASE,INST,PACE
 class DataUnavailable(RuntimeError): pass
 class OKX:
- def __init__(self): self.last=defaultdict(float); self.cooldown=0
+ def __init__(self,guard=None):\n  guard=guard or {};self.last=defaultdict(float,guard.get("last_calls",{}));self.cooldown=float(guard.get("cooldown_until",0))
  def get(self,key,path,params):
   if time.time()<self.cooldown: raise DataUnavailable("OKX circuit breaker active")
   delay=PACE[key]-(time.time()-self.last[key])
