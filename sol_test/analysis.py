@@ -6,7 +6,9 @@ def analyze(cs,d):
  trend=1 if c.close>m20>m60 else -1 if c.close<m20<m60 else 0
  momentum=1 if rv and rv>55 and mh and mh>0 else -1 if rv and rv<45 and mh and mh<0 else 0
  oi=flow=crowd=0;fund=None
- try:oi=float(d["open_interest"][0]["oi"])-float(d["open_interest"][1]["oi"])
+ try:
+  current=float(d["open_interest"][0]["oi"]);previous=d.get("previous_oi")
+  oi=current-float(previous) if previous is not None else 0
  except Exception:pass
  try:flow=1 if float(d["taker"][0][1])>float(d["taker"][0][2]) else -1
  except Exception:pass
@@ -18,4 +20,4 @@ def analyze(cs,d):
  try:
   b=sum(float(z[1]) for z in bids[:10]);a=sum(float(z[1]) for z in asks[:10]);bbias=1 if b>a*1.15 else -1 if a>b*1.15 else 0
  except Exception:pass
- return {"trend":{"score":trend,"ma20":m20,"ma60":m60,"ema9":e9,"ema21":e21},"momentum":{"score":momentum,"rsi14":rv,"macd_hist":mh,"bollinger":bb},"derivatives_position":{"score":1 if oi>0 else -1 if oi<0 else 0,"oi_delta":oi},"aggressive_flow":{"score":flow},"sentiment_positioning":{"score":crowd+(-1 if fund and fund>0.0005 else 1 if fund is not None and fund< -0.0005 else 0),"funding_rate":fund},"volatility_risk":{"atr14":atr(cs),"bollinger_width":(bb["upper"]-bb["lower"])/bb["mid"] if bb else None},"order_book":{"score":bbias,"snapshot_ts":book.get("ts")},"meta":{"close":c.close,"candle_ts":c.ts}}
+ return {"trend":{"score":trend,"ma20":m20,"ma60":m60,"ema9":e9,"ema21":e21},"momentum":{"score":momentum,"rsi14":rv,"macd_hist":mh,"bollinger":bb},"derivatives_position":{"score":1 if oi>0 else -1 if oi<0 else 0,"oi_delta":oi,"oi_previous_available":d.get("previous_oi") is not None},"aggressive_flow":{"score":flow},"sentiment_positioning":{"score":crowd+(-1 if fund and fund>0.0005 else 1 if fund is not None and fund< -0.0005 else 0),"funding_rate":fund},"volatility_risk":{"atr14":atr(cs),"bollinger_width":(bb["upper"]-bb["lower"])/bb["mid"] if bb else None},"order_book":{"score":bbias,"snapshot_ts":book.get("ts")},"meta":{"close":c.close,"candle_ts":c.ts}}
