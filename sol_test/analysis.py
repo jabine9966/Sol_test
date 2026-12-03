@@ -10,7 +10,7 @@ def analyze(cs,d):
   current=float(d["open_interest"][0]["oi"]);previous=d.get("previous_oi")
   oi=current-float(previous) if previous is not None else 0
  except Exception:pass
- try:flow=1 if float(d["taker"][0][1])>float(d["taker"][0][2]) else -1
+ try:flow=1 if float(d["taker"][0][2])>float(d["taker"][0][1]) else -1
  except Exception:pass
  try:crowd=-1 if float(d["ratio"][0][1])>1.8 else 1 if float(d["ratio"][0][1])<0.55 else 0
  except Exception:pass
