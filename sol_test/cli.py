@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from datetime import datetime, timezone
 from .collector import OKXCollector
-from .config import TIMEFRAMES, TEMP_DATA_DIR
+from .config import TIMEFRAMES, TEMP_DATA_DIR, SIGNAL_STATE_DIR
 from .history import append_derivatives_sample, summarize_derivative_windows
 from .derivative_windows import build_derivative_windows
 from .indicators import timeframe_summary
@@ -29,6 +29,32 @@ def run(refresh: bool = False) -> int:
             raise RuntimeError("Data validation failed: " + "; ".join(quality["errors"]))
         indicator_series = {tf: build_indicator_snapshot(snapshot["candles"].get(tf, [])) for tf in TIMEFRAMES}
         summaries = {tf: timeframe_summary(snapshot["candles"].get(tf, []), indicator_series[tf]) for tf in TIMEFRAMES}
+        # Compare the latest closed-bar readings with the previous successful run.
+        indicator_state_path = SIGNAL_STATE_DIR / "indicator_tracking.json"
+        previous_indicator_state = read_json(indicator_state_path, default={})
+        indicator_diagnostics = {}
+        for tf in ("15m", "30m"):
+            item = indicator_series.get(tf, {})
+            latest = item.get("latest", {})
+            timestamps = item.get("timestamps", [])
+            candle_ts = int(timestamps[-1]) if timestamps else None
+            candle_end_ms = candle_ts + {"15m": 900000, "30m": 1800000}[tf] if candle_ts is not None else None
+            previous_tf = (previous_indicator_state or {}).get(tf, {})
+            values = {"rsi14": latest.get("rsi14"), "ma30": latest.get("ma30"), "ema10": latest.get("ema10")}
+            changes = {}
+            for key, value in values.items():
+                old_value = previous_tf.get(key)
+                changes[key] = (float(value) - float(old_value)) if isinstance(value, (int, float)) and isinstance(old_value, (int, float)) else None
+            indicator_diagnostics[tf] = {
+                "candle_ts": candle_ts, "candle_end_ms": candle_end_ms,
+                "values": values, "changes": changes,
+                "previous_candle_ts": previous_tf.get("candle_ts"),
+                "candle_advanced": candle_ts is not None and candle_ts != previous_tf.get("candle_ts"),
+            }
+        write_json_atomic(indicator_state_path, {
+            tf: {"candle_ts": row["candle_ts"], **row["values"]}
+            for tf, row in indicator_diagnostics.items()
+        })
         derivative_history = append_derivatives_sample(snapshot)
         derivative_windows = build_derivative_windows(snapshot)
         legacy_windows = summarize_derivative_windows(derivative_history)
@@ -91,7 +117,7 @@ def run(refresh: bool = False) -> int:
                           "plugin_load_errors": plugin_load_errors, "scan_errors": scan_errors})
         status = {"ok": not (plugin_load_errors or scan_errors), "note": note}
         write_report(summaries, snapshot, strategy_stats=statistics, run_status=status,
-                    derivatives_windows=derivative_windows, strategy_market_states=current_states,
+                    derivatives_windows=derivative_windows, strategy_market_states=current_states,\n                    indicator_diagnostics=indicator_diagnostics,
                     active_signals=active_signal_rows)
         print("README.md 已更新（本地工作区）")
         print(f"采集请求：{collector.stats.requests}；缓存命中：{collector.stats.cache_hits}；重试：{collector.stats.retries}")
