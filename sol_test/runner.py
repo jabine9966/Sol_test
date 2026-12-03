@@ -71,5 +71,15 @@ def render(s,ps,d,q,now):
  L += ["","","## 5. 模拟交易账本","","| 周期 | 方向 | 入场 | TP | SL | 状态/结果 | 策略版本 |","|---|---|---:|---:|---:|---|---|"]
  for t in list(s["trades"].values())[-30:]:L.append(f'| {t["horizon"]} | {t["direction"]} | {t["entry_price"]:.2f} | {t["take_profit"]:.2f} | {t["stop_loss"]:.2f} | {t.get("outcome") or t["status"]} | {t["strategy_version"]} |')
  if not s["trades"]:L.append("| — | — | — | — | — | 暂无模拟交易 | — |")
- L += ["","","## 6. 策略版本与优化审计","","- 2h/4h策略版本独立登记，当前均为 1.0.0。","- 自动优化模式：AUTO；验收门槛已建立，但自动候选生成与样本外回测流程尚未上线，当前不会自动修改策略。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 7. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 计划运行：北京时间每小时 :01、:16、:31、:46；若GitHub调度延迟，备用触发会在15分钟窗口内补跑，每个时段最多执行一次。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测、事件和模拟交易保存在 state/system_state.json。","- 本次策略优化：无策略变更。"]
+ L += ["","","## 6. 策略版本与优化审计","","- 2h/4h策略版本独立登记，当前均为 1.0.0。","- 自动优化模式：AUTO；验收门槛已建立，但自动候选生成与样本外回测流程尚未上线，当前不会自动修改策略。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 7. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"","### K线质量检查","","| 周期 | 已确认K线 | 最新K线时间（UTC） | 时间缺口 |","|---|---:|---|---:|"]
+ for tf,item in q.get("candles",{}).items():
+  stamp=datetime.fromtimestamp(item["latest_ts"]/1000,timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+  L.append(f'| {tf} | {item["confirmed"]} | {stamp} | {item["gap_count"]} |')
+ if not q.get("candles"):L.append("| — | — | 未完成 | — |")
+ L += ["","### 衍生品数据时间检查","","| 数据项 | 最新数据时间（UTC） |","|---|---|"]
+ for name,item in q.get("derivatives",{}).items():
+  stamp=datetime.fromtimestamp(item["ts"]/1000,timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if item.get("ts") else "接口未提供时间戳"
+  L.append(f"| {name} | {stamp} |")
+ if not q.get("derivatives"):L.append("| — | 未完成 |")
+ L += ["","- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 计划运行：北京时间每小时 :01、:16、:31、:46；若GitHub调度延迟，备用触发会在15分钟窗口内补跑，每个时段最多执行一次。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测、事件和模拟交易保存在 state/system_state.json。","- 当前每次只拉取最近100根K线；尚未建立完整多年历史K线库，不得将当前数据直接当作一年期历史回测数据。","- 本次策略优化：无策略变更。"]
  tmp=REPORT.with_suffix(".tmp");tmp.write_text("\n".join(L)+"\n",encoding="utf-8");tmp.replace(REPORT)
