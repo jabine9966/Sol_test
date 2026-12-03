@@ -1,6 +1,6 @@
 # SOL 永续合约多维度预测与模拟交易报告
 
-> 更新时间（北京时间）：2026-12-04 01:24:49 · OKX SOL-USDT-SWAP · 模拟模式
+> 更新时间（北京时间）：2026-12-04 01:53:09 · OKX SOL-USDT-SWAP · 模拟模式
 
 ## 1. 最新预测与交易指令
 
@@ -21,16 +21,16 @@
 
 | 维度 | 分值 | 关键数据 |
 |---|---:|---|
-| trend | 0 | {'score': 0, 'ma20': 66.2065, 'ma60': 67.21116666666667, 'ema9': 67.81454415373099, 'ema21': 66.90565814411808} |
-| momentum | 1 | {'score': 1, 'rsi14': 60.85256033166222, 'macd_hist': 0.34271337185090384, 'bollinger': {'mid': 66.2065, 'upper': 70.0005705054071, 'lower': 62.412429494592914} |
-| derivatives_position | -1 | {'score': -1, 'oi_delta': -812.730000000447, 'oi_previous_available': True} |
-| aggressive_flow | 1 | {'score': 1} |
-| sentiment_positioning | -1 | {'score': -1, 'funding_rate': -0.000129498046663} |
-| volatility_risk | — | {'atr14': 0.8007670624315073, 'bollinger_width': 0.11461323300301607} |
-| order_book | 1 | {'score': 1, 'snapshot_ts': '1796318697450'} |
-| meta | — | {'close': 68.04, 'candle_ts': 1796317200000} |
+| trend | 0 | {'score': 0, 'ma20': 66.696, 'ma60': 67.11116666666666, 'ema9': 67.92090825824502, 'ema21': 67.11420764604966} |
+| momentum | 1 | {'score': 1, 'rsi14': 62.21583205341016, 'macd_hist': 0.20719300218603476, 'bollinger': {'mid': 66.696, 'upper': 70.05519871397927, 'lower': 63.33680128602072}} |
+| derivatives_position | -1 | {'score': -1, 'oi_delta': -3797.379999998957, 'oi_previous_available': True} |
+| aggressive_flow | -1 | {'score': -1} |
+| sentiment_positioning | -1 | {'score': -1, 'funding_rate': -0.0001137161784594} |
+| volatility_risk | — | {'atr14': 0.7610453645055638, 'bollinger_width': 0.10073163949799903} |
+| order_book | 0 | {'score': 0, 'snapshot_ts': '1796320397600'} |
+| meta | — | {'close': 68.0, 'candle_ts': 1796319000000} |
 | atr_by_horizon | — | {'2h': 1.6689865129061252, '4h': 2.113419232950644} |
-| multi_timeframe | — | {'15m': {'close': 67.96, 'trend': {'score': 0, 'ma20': 66.2065, 'ma60': 67.21116666666667, 'ema9': 67.81454415373099, 'ema21': 66.90565814411808}, 'momentum': { |
+| multi_timeframe | — | {'15m': {'close': 68.15, 'trend': {'score': 0, 'ma20': 66.696, 'ma60': 67.11116666666666, 'ema9': 67.92090825824502, 'ema21': 67.11420764604966}, 'momentum': {' |
 
 
 ## 4. 模拟交易绩效
