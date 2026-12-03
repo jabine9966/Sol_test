@@ -1,11 +1,11 @@
 {
-  "last_global": 1796277689.0955474,
+  "last_global": 1796284140.3890367,
   "bucket_last": {
-    "market-candles-ip": 1796277676.2946699,
-    "public-funding-ip-instrument": 1796277677.4947834,
-    "public-open-interest-ip-instrument": 1796277678.6948953,
-    "market-ticker-ip": 1796277679.8950088,
-    "rubik-statistics-ip": 1796277689.0955474
+    "market-candles-ip": 1796284127.5881464,
+    "public-funding-ip-instrument": 1796284128.7882388,
+    "public-open-interest-ip-instrument": 1796284129.9883542,
+    "market-ticker-ip": 1796284131.1884713,
+    "rubik-statistics-ip": 1796284140.3890367
   },
   "circuit_until": 0.0
 }
