@@ -41,7 +41,7 @@ def main():
   chart("report/multitimeframe_returns.svg","SOL price change by timeframe",labels,returns,"%")
   previous=d.get("previous_oi");oi_change=(current_oi/float(previous)-1)*100 if previous else 0
   chart("report/derivatives_oi.svg","Open interest change since previous run",["OI Δ"],[oi_change],"%")
-  tak=d["taker"][0];buy=float(tak[1]);sell=float(tak[2]);chart("report/taker_flow.svg","Taker buy / sell volume",["Buy","Sell"],[buy,-sell])
+  tak=d["taker"][0];sell=float(tak[1]);buy=float(tak[2]);chart("report/taker_flow.svg","Taker buy / sell volume",["Buy","Sell"],[buy,-sell])
   render(state,preds,dims,quality,now);save(state)
  except Exception as e:
   quality={"ok":False,"message":str(e)};state["data_quality"]=quality
