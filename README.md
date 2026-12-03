@@ -1,6 +1,6 @@
 # SOL 永续合约多维度预测与模拟交易报告
 
-> 更新时间（北京时间）：2026-12-04 07:38:26 · OKX SOL-USDT-SWAP · 模拟模式
+> 更新时间（北京时间）：2026-12-04 07:38:55 · OKX SOL-USDT-SWAP · 模拟模式
 
 ## 1. 最新预测与交易指令
 
@@ -23,11 +23,11 @@
 |---|---:|---|
 | trend | 1 | {'score': 1, 'ma20': 68.4275, 'ma60': 66.82316666666667, 'ema9': 69.36523726777075, 'ema21': 68.7026722679432} |
 | momentum | 0 | {'score': 0, 'rsi14': 53.52366356192352, 'macd_hist': 0.0358278160271861, 'bollinger': {'mid': 68.4275, 'upper': 71.05779180890637, 'lower': 65.79720819109362}} |
-| derivatives_position | 1 | {'score': 1, 'oi_delta': 618.3000000002794, 'oi_previous_available': True} |
+| derivatives_position | -1 | {'score': -1, 'oi_delta': -185.0500000002794, 'oi_previous_available': True} |
 | aggressive_flow | 1 | {'score': 1} |
 | sentiment_positioning | -1 | {'score': -1, 'funding_rate': 0.0001} |
 | volatility_risk | — | {'atr14': 0.8463823097733066, 'bollinger_width': 0.07687820858299305} |
-| order_book | -1 | {'score': -1, 'snapshot_ts': '1796341114252'} |
+| order_book | -1 | {'score': -1, 'snapshot_ts': '1796341143352'} |
 | meta | — | {'close': 68.99, 'candle_ts': 1796339700000} |
 | atr_by_horizon | — | {'2h': 1.8138614184922588, '4h': 2.1660565817703503} |
 | multi_timeframe | — | {'15m': {'close': 68.91, 'trend': {'score': 1, 'ma20': 68.4275, 'ma60': 66.82316666666667, 'ema9': 69.36523726777075, 'ema21': 68.7026722679432}, 'momentum': {' |
@@ -76,15 +76,15 @@
 
 ### 衍生品数据时间检查
 
-| 数据项 | 最新数据时间（UTC） |
+| 数据项 | 接口时间字段（UTC） |
 |---|---|
-| open_interest | 2026-12-03 23:38:33 |
+| open_interest | 2026-12-03 23:39:02 |
 | funding | 2026-12-04 00:00:00 |
-| mark | 2026-12-03 23:38:34 |
-| order_book | 2026-12-03 23:38:34 |
+| mark | 2026-12-03 23:39:03 |
+| order_book | 2026-12-03 23:39:03 |
 | taker | 2026-12-03 23:35:00 |
 | long_short_ratio | 2026-12-03 23:35:00 |
-| ticker | 2026-12-03 23:38:34 |
+| ticker | 2026-12-03 23:39:02 |
 
 - 仅使用OKX公共数据；无API Key；无真实下单功能。
 - 计划运行：北京时间每小时 :01、:16、:31、:46；若GitHub调度延迟，备用触发会在15分钟窗口内补跑，每个时段最多执行一次。
