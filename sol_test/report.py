@@ -131,7 +131,7 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  run_status: dict[str, Any] | None = None,
                  derivatives_windows: dict[str, dict[str, Any]] | None = None,
                  strategy_market_states: list[dict[str, Any]] | None = None,
-                 active_signals: list[dict[str, Any]] | None = None) -> str:
+                 active_signals: list[dict[str, Any]] | None = None,\n                 indicator_diagnostics: dict[str, dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
     windows = derivatives_windows or {}
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
@@ -193,6 +193,23 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
     funding_rate = funding[0].get("fundingRate") if funding else None
     oi_value = (oi[0].get("oiCcy") or oi[0].get("oi")) if oi else None
     latest_price = ticker[0].get("last") if ticker else None
+    lines += ["", "### RSI 与均线最新读数核验", "",
+              "以下数值取自最新一根已收盘的15m/30m K线；变化量与上一次成功运行的已保存读数比较。K线时间为该根K线收盘时间（北京时间）。", "",
+              "| 周期 | 最新已收盘K线 | RSI14 | 较上次变化 | MA30 | 较上次变化 | EMA10 | 较上次变化 | K线是否推进 |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---|"]
+    def indicator_value(value):
+        return f"{float(value):.4f}" if isinstance(value, (int, float)) else "数据不足"
+    def indicator_delta(value):
+        return f"{float(value):+.4f}" if isinstance(value, (int, float)) else "首次记录/无前值"
+    for tf in ("15m", "30m"):
+        row = (indicator_diagnostics or {}).get(tf, {})
+        end_ms = row.get("candle_end_ms")
+        candle_time = datetime.fromtimestamp(end_ms / 1000, timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") if end_ms else "数据不足"
+        vals, changes = row.get("values", {}), row.get("changes", {})
+        advanced = row.get("candle_advanced")
+        advanced_text = "是" if advanced else ("否" if advanced is False else "无法判断")
+        lines.append(f"| {tf} | {candle_time} | {indicator_value(vals.get('rsi14'))} | {indicator_delta(changes.get('rsi14'))} | {indicator_value(vals.get('ma30'))} | {indicator_delta(changes.get('ma30'))} | {indicator_value(vals.get('ema10'))} | {indicator_delta(changes.get('ema10'))} | {advanced_text} |")
+    lines.append("")
     lines += ["", "### 当前策略信号", ""]
 
     current_states = strategy_market_states or []
