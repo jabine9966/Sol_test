@@ -1,6 +1,6 @@
 # SOL 永续合约多维度预测与模拟交易报告
 
-> 更新时间（北京时间）：2026-12-04 01:09:08 · OKX SOL-USDT-SWAP · 模拟模式
+> 更新时间（北京时间）：2026-12-04 01:22:47 · OKX SOL-USDT-SWAP · 模拟模式
 
 ## 1. 最新预测与交易指令
 
@@ -21,16 +21,16 @@
 
 | 维度 | 分值 | 关键数据 |
 |---|---:|---|
-| trend | 0 | {'score': 0, 'ma20': 65.94550000000001, 'ma60': 67.2655, 'ema9': 67.77818019207047, 'ema21': 66.80019810815925} |
-| momentum | 1 | {'score': 1, 'rsi14': 66.24074325863816, 'macd_hist': 0.43961366703706695, 'bollinger': {'mid': 65.94550000000001, 'upper': 69.93434181185468, 'lower': 61.95665 |
-| derivatives_position | 1 | {'score': 1, 'oi_delta': 1638.109999999404, 'oi_previous_available': True} |
-| aggressive_flow | -1 | {'score': -1} |
-| sentiment_positioning | -1 | {'score': -1, 'funding_rate': -0.0001413518077064} |
-| volatility_risk | — | {'atr14': 0.8031544213728514, 'bollinger_width': 0.12097388940427066} |
-| order_book | 1 | {'score': 1, 'snapshot_ts': '1796317756759'} |
-| meta | — | {'close': 68.36, 'candle_ts': 1796316300000} |
+| trend | 0 | {'score': 0, 'ma20': 66.2065, 'ma60': 67.21116666666667, 'ema9': 67.81454415373099, 'ema21': 66.90565814411808} |
+| momentum | 1 | {'score': 1, 'rsi14': 60.85256033166222, 'macd_hist': 0.34271337185090384, 'bollinger': {'mid': 66.2065, 'upper': 70.0005705054071, 'lower': 62.412429494592914} |
+| derivatives_position | -1 | {'score': -1, 'oi_delta': -11193.639999999199, 'oi_previous_available': True} |
+| aggressive_flow | 1 | {'score': 1} |
+| sentiment_positioning | -1 | {'score': -1, 'funding_rate': -0.0001310818793371} |
+| volatility_risk | — | {'atr14': 0.8007670624315073, 'bollinger_width': 0.11461323300301607} |
+| order_book | 0 | {'score': 0, 'snapshot_ts': '1796318575400'} |
+| meta | — | {'close': 68.21, 'candle_ts': 1796317200000} |
 | atr_by_horizon | — | {'2h': 1.6689865129061252, '4h': 2.113419232950644} |
-| multi_timeframe | — | {'15m': {'close': 68.44, 'trend': {'score': 0, 'ma20': 65.94550000000001, 'ma60': 67.2655, 'ema9': 67.77818019207047, 'ema21': 66.80019810815925}, 'momentum': { |
+| multi_timeframe | — | {'15m': {'close': 67.96, 'trend': {'score': 0, 'ma20': 66.2065, 'ma60': 67.21116666666667, 'ema9': 67.81454415373099, 'ema21': 66.90565814411808}, 'momentum': { |
 
 
 ## 4. 模拟交易绩效
@@ -62,7 +62,7 @@
 - 状态：正常
 - 说明：OKX candles and derivatives passed completeness checks
 - 仅使用OKX公共数据；无API Key；无真实下单功能。
-- 自动运行：北京时间每小时 :01、:16、:31、:46。
+- 计划运行：北京时间每小时 :01、:16、:31、:46；若GitHub调度延迟，备用触发会在15分钟窗口内补跑，每个时段最多执行一次。
 - 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。
 - 历史预测、事件和模拟交易保存在 state/system_state.json。
 - 本次策略优化：无策略变更。
