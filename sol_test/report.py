@@ -131,7 +131,8 @@ def render_report(summaries: dict[str, Any], derivatives: dict[str, Any],
                  run_status: dict[str, Any] | None = None,
                  derivatives_windows: dict[str, dict[str, Any]] | None = None,
                  strategy_market_states: list[dict[str, Any]] | None = None,
-                 active_signals: list[dict[str, Any]] | None = None,\n                 indicator_diagnostics: dict[str, dict[str, Any]] | None = None) -> str:
+                 active_signals: list[dict[str, Any]] | None = None,
+                 indicator_diagnostics: dict[str, dict[str, Any]] | None = None) -> str:
     now = datetime.now(timezone.utc).astimezone(BEIJING).strftime("%Y-%m-%d %H:%M:%S")
     windows = derivatives_windows or {}
     lines = ["# SOL 永续策略研究报告", "", f"> 更新时间：北京时间 {now}", "",
