@@ -1,6 +1,11 @@
 name: SOL multi-horizon research
 on:
   workflow_dispatch:
+    inputs:
+      schedule_slot:
+        description: 'Beijing schedule slot (YYYYMMDDHHMM), supplied by the external scheduler'
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -28,6 +33,7 @@ jobs:
         id: schedule_guard
         env:
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_INPUTS: ${{ toJson(github.event.inputs) }}
         run: |
           python - <<'PY'
           import datetime
@@ -36,35 +42,42 @@ jobs:
           from pathlib import Path
 
           event = os.environ.get("EVENT_NAME", "")
-          should_run = event != "schedule"
-          slot_id = ""
-          if event == "schedule":
-              now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
-              slots = (1, 16, 31, 46)
-              eligible = [minute for minute in slots if minute <= now.minute]
-              if eligible:
-                  target = now.replace(minute=eligible[-1], second=0, microsecond=0)
-              else:
-                  target = now.replace(minute=46, second=0, microsecond=0) - datetime.timedelta(hours=1)
-              age_seconds = (now - target).total_seconds()
-              slot_id = target.strftime("%Y%m%d%H%M")
-              try:
-                  state = json.loads(Path("state/system_state.json").read_text(encoding="utf-8"))
-              except (FileNotFoundError, json.JSONDecodeError, OSError):
-                  state = {}
-              should_run = 0 <= age_seconds < 15 * 60 and state.get("last_schedule_slot") != slot_id
-              print(f"Beijing time: {now.isoformat()}, target slot: {slot_id}, age: {age_seconds:.0f}s")
+          try:
+              event_inputs = json.loads(os.environ.get("EVENT_INPUTS", "{}") or "{}")
+          except json.JSONDecodeError:
+              event_inputs = {}
+          requested_slot = str(event_inputs.get("schedule_slot", "")).strip()
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
+          slots = (1, 16, 31, 46)
+          eligible = [minute for minute in slots if minute <= now.minute]
+          if eligible:
+              target = now.replace(minute=eligible[-1], second=0, microsecond=0)
           else:
-              now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
-              slots = (1, 16, 31, 46)
-              eligible = [minute for minute in slots if minute <= now.minute]
-              if eligible:
-                  target = now.replace(minute=eligible[-1], second=0, microsecond=0)
-              else:
-                  target = now.replace(minute=46, second=0, microsecond=0) - datetime.timedelta(hours=1)
-              age_seconds = (now - target).total_seconds()
-              if 0 <= age_seconds < 15 * 60:
+              target = now.replace(minute=46, second=0, microsecond=0) - datetime.timedelta(hours=1)
+          slot_id = ""
+          scheduled_request = event == "schedule" or bool(requested_slot)
+          if requested_slot:
+              try:
+                  target = datetime.datetime.strptime(requested_slot, "%Y%m%d%H%M").replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8)))
+                  slot_id = requested_slot
+              except ValueError:
+                  print(f"Invalid external schedule slot: {requested_slot}")
+          elif event == "schedule":
+              slot_id = target.strftime("%Y%m%d%H%M")
+          else:
+              age = (now - target).total_seconds()
+              if 0 <= age < 15 * 60:
                   slot_id = target.strftime("%Y%m%d%H%M")
+          age_seconds = (now - target).total_seconds()
+          try:
+              state = json.loads(Path("state/system_state.json").read_text(encoding="utf-8"))
+          except (FileNotFoundError, json.JSONDecodeError, OSError):
+              state = {}
+          if scheduled_request:
+              should_run = bool(slot_id) and 0 <= age_seconds < 15 * 60 and state.get("last_schedule_slot") != slot_id
+              print(f"Scheduled event: {event}; Beijing time: {now.isoformat()}, target slot: {slot_id or 'invalid'}, age: {age_seconds:.0f}s")
+          else:
+              should_run = True
               print(f"Non-scheduled event ({event}); run immediately; slot marker: {slot_id or 'none'}.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"run={str(should_run).lower()}\n")
