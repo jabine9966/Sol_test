@@ -12,5 +12,7 @@ def validate(state,cs_by_h,now):
    else:tp=c.low<=t["take_profit"];sl=c.high>=t["stop_loss"]
    if tp and sl:t.update(status="CLOSED",outcome="AMBIGUOUS",exit_at_ms=c.ts);break
    if tp or sl:
-    px=t["take_profit"] if tp else t["stop_loss"];gross=(px/t["entry_price"]-1)*(1 if t["direction"]=="LONG" else -1);t.update(status="CLOSED",outcome="WIN" if tp else "LOSS",exit_at_ms=c.ts,exit_price=px,net_pnl_pct=gross-FEE_SLIPPAGE);break
-  if t["status"]=="OPEN" and now>t["created_at_ms"]+limit*60000:t.update(status="CLOSED",outcome="EXPIRED",exit_at_ms=now,net_pnl_pct=0.0)
+    px=t["take_profit"] if tp else t["stop_loss"];gross=(px/t["entry_price"]-1)*(1 if t["direction"]=="LONG" else -1)
+    t.update(status="CLOSED",outcome="WIN" if tp else "LOSS",exit_at_ms=c.ts,exit_price=px,net_pnl_pct=gross-FEE_SLIPPAGE);break
+  if t["status"]=="OPEN" and now>t["created_at_ms"]+limit*60000:
+   t.update(status="CLOSED",outcome="EXPIRED",exit_at_ms=now,exit_price=None,net_pnl_pct=None)

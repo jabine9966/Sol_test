@@ -3,7 +3,7 @@ from datetime import datetime,timezone,timedelta
 from .config import TFS,HORIZONS,REPORT,ROOT
 from .okx import OKX,DataUnavailable
 from .analysis import analyze
-from .strategy import predict
+from .strategy import predict,HORIZON_MODELS
 from .simulation import open_trade,validate
 from .persistence import load,save
 def chart(path,title,labels,values,suffix=""):
@@ -15,24 +15,30 @@ def chart(path,title,labels,values,suffix=""):
  svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="100%" height="100%" fill="#fff"/><text x="{left}" y="25" font-size="17" font-weight="bold">{title}</text><line x1="{left}" y1="{h-bottom}" x2="{w-right}" y2="{h-bottom}" stroke="#777"/>{"".join(bars)}</svg>'
  (ROOT/path).parent.mkdir(parents=True,exist_ok=True);(ROOT/path).write_text(svg,encoding="utf-8")
 def main():
- state=load();state.setdefault("market_snapshot",{});now=int(time.time()*1000);api=OKX();cs={}
+ state=load();state.setdefault("market_snapshot",{});state.setdefault("events",[]);now=int(time.time()*1000);api=OKX();cs={}
  try:
   for tf in TFS:cs[tf]=api.candles(tf,100)
   d=api.derivatives();d["previous_oi"]=state["market_snapshot"].get("oi")
   closed=[c for c in cs["15m"] if c.confirm];closed5=[c for c in cs["5m"] if c.confirm]
   if len(closed)<70 or now-closed[-1].ts>30*60*1000:raise DataUnavailable("15m confirmed candle data insufficient or stale")
   if not closed5 or now-closed5[-1].ts>10*60*1000:raise DataUnavailable("5m validation data missing or stale")
-  if any(not d.get(k) for k in ("open_interest","funding","mark","book","taker","ratio")):raise DataUnavailable("required derivative feed missing")
+  if any(not d.get(k) for k in ("open_interest","funding","mark","book","taker","ratio","ticker")):raise DataUnavailable("required derivative feed missing")
   dims=analyze(cs["15m"],d)
   dims["atr_by_horizon"]={"2h":analyze(cs["2H"],d)["volatility_risk"]["atr14"],"4h":analyze(cs["4H"],d)["volatility_risk"]["atr14"]}
   dims["meta"]["close"]=float(d["ticker"][0]["last"])
   dims["multi_timeframe"]={tf:{"close":analyze(cs[tf],d)["meta"]["close"],"trend":analyze(cs[tf],d)["trend"],"momentum":analyze(cs[tf],d)["momentum"]} for tf in ("15m","30m","1H","2H","4H")}
+  before={k:v.get("status") for k,v in state["trades"].items()}
   validate(state,{"2h":cs["5m"],"4h":cs["5m"]},now)
+  for k,v in state["trades"].items():
+   if before.get(k)=="OPEN" and v.get("status")=="CLOSED":state["events"].append({"event":"TRADE_CLOSED","trade_id":k,"outcome":v.get("outcome"),"timestamp_ms":now})
   preds=[]
   for h in HORIZONS:
-   p=predict(dims,h,state,now);preds.append(p);state["predictions"].append(p);t=open_trade(p)
-   if t and not any(x["horizon"]==h and x["status"]=="OPEN" for x in state["trades"].values()):state["trades"][t["trade_id"]]=t
-  state["predictions"]=state["predictions"][-500:]
+   p=predict(dims,h,state,now);preds.append(p);state["predictions"].append(p);state["events"].append({"event":"PREDICTION_CREATED","prediction_id":p["prediction_id"],"horizon":h,"direction":p["direction"],"timestamp_ms":now})
+   t=open_trade(p)
+   if t and not any(x["horizon"]==h and x["direction"]==p["direction"] and x["status"]=="OPEN" for x in state["trades"].values()):
+    state["trades"][t["trade_id"]]=t;state["events"].append({"event":"PAPER_TRADE_OPENED","trade_id":t["trade_id"],"timestamp_ms":now})
+  state["predictions"]=state["predictions"][-500:];state["events"]=state["events"][-2000:]
+  state["strategy_registry"]={h:{"version":HORIZON_MODELS[h]["version"],"status":"active"} for h in HORIZONS}
   current_oi=float(d["open_interest"][0].get("oi",0));state["market_snapshot"]={"oi":current_oi,"updated_at_ms":now}
   quality={"ok":True,"message":"OKX candles and derivatives passed completeness checks"};state["data_quality"]=quality;state["last_successful_run_ms"]=now
   labels=["5m","15m","30m","1H","2H","4H"];returns=[]
@@ -56,8 +62,15 @@ def render(s,ps,d,q,now):
  L += ["","## 2. 多周期行情与衍生品图表","","![多周期价格变化](report/multitimeframe_returns.svg)","","![持仓量变化](report/derivatives_oi.svg)","","![主动买卖量](report/taker_flow.svg)","","## 3. 六维市场分析","","| 维度 | 分值 | 关键数据 |","|---|---:|---|"]
  for k,v in d.items():
   if isinstance(v,dict):L.append(f'| {k} | {v.get("score","—")} | {str(v)[:160]} |')
- L += ["","## 4. 模拟交易账本","","| 周期 | 方向 | 入场 | TP | SL | 状态/结果 | 策略版本 |","|---|---|---:|---:|---:|---|---|"]
+ L += ["","","## 4. 模拟交易绩效","","| 周期 | 方向 | 样本 | TP | SL | 过期 | 歧义 | TP概率 | 胜率 |","|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+ for h in HORIZONS:
+  for direction in ("LONG","SHORT"):
+   ts=[t for t in s["trades"].values() if t["horizon"]==h and t["direction"]==direction and t["status"]=="CLOSED"]
+   wins=sum(t.get("outcome")=="WIN" for t in ts);losses=sum(t.get("outcome")=="LOSS" for t in ts);expired=sum(t.get("outcome")=="EXPIRED" for t in ts);amb=sum(t.get("outcome")=="AMBIGUOUS" for t in ts)
+   tp_prob=f"{wins/len(ts):.1%}" if ts else "样本不足";win_rate=f"{wins/(wins+losses):.1%}" if wins+losses else "样本不足"
+   L.append(f"| {h} | {direction} | {len(ts)} | {wins} | {losses} | {expired} | {amb} | {tp_prob} | {win_rate} |")
+ L += ["","","## 5. 模拟交易账本","","| 周期 | 方向 | 入场 | TP | SL | 状态/结果 | 策略版本 |","|---|---|---:|---:|---:|---|---|"]
  for t in list(s["trades"].values())[-30:]:L.append(f'| {t["horizon"]} | {t["direction"]} | {t["entry_price"]:.2f} | {t["take_profit"]:.2f} | {t["stop_loss"]:.2f} | {t.get("outcome") or t["status"]} | {t["strategy_version"]} |')
  if not s["trades"]:L.append("| — | — | — | — | — | 暂无模拟交易 | — |")
- L += ["","## 5. 策略版本与优化审计","","- 当前策略：六维度加权共识，版本 1.0.0。","- 自动优化：AUTO；候选必须通过样本量、样本外、净收益、回撤、盈亏比和校准误差门槛。未满足条件时保留现行版本。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 6. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 自动运行：北京时间每小时 :01、:16、:31、:46。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测与模拟交易保存在 state/system_state.json。","- 本次策略优化：无策略变更。"]
+ L += ["","","## 6. 策略版本与优化审计","","- 2h/4h策略版本独立登记，当前均为 1.0.0。","- 自动优化模式：AUTO；验收门槛已建立，但自动候选生成与样本外回测流程尚未上线，当前不会自动修改策略。","- 本次策略变更：无策略变更。","- ATR TP/SL 初始系数尚未完成样本外验证，不代表最优参数。","","## 7. 数据质量与系统状态","",f'- 状态：{"正常" if q["ok"] else "BLOCK：禁止新交易指令"}',f'- 说明：{q["message"]}',"- 仅使用OKX公共数据；无API Key；无真实下单功能。","- 自动运行：北京时间每小时 :01、:16、:31、:46。","- 2h/4h独立校准；5m验证；同根K线同时触及TP/SL标记歧义。","- 历史预测、事件和模拟交易保存在 state/system_state.json。","- 本次策略优化：无策略变更。"]
  tmp=REPORT.with_suffix(".tmp");tmp.write_text("\n".join(L)+"\n",encoding="utf-8");tmp.replace(REPORT)
