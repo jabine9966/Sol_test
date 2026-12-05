@@ -67,7 +67,7 @@ class EngineTests(unittest.TestCase):
                                   leverage=5, quantity_step=0.01)
         self.assertTrue(plan["risk_within_budget"])
         self.assertTrue(plan["leverage_within_limit"])
-        self.assertEqual(plan["quantity"] % 0.01, 0)
+        self.assertTrue(round(plan["quantity"] / 0.01, 8).is_integer())
         self.assertGreater(plan["net_reward_risk_ratio"], 1.5)
 
     def test_risk_plan_rejects_excess_leverage(self):
