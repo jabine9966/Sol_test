@@ -157,9 +157,11 @@
       "atr": 2.352673920292428,
       "probability_tp": null,
       "strategy_version": "1.0.0",
-      "status": "OPEN",
-      "outcome": null,
-      "net_pnl_pct": null
+      "status": "CLOSED",
+      "outcome": "EXPIRED",
+      "net_pnl_pct": null,
+      "exit_at_ms": 1796513080006,
+      "exit_price": null
     },
     "4h-1796491710193-SHORT": {
       "trade_id": "4h-1796491710193-SHORT",
@@ -171,6 +173,40 @@
       "take_profit": 51.58949526829046,
       "stop_loss": 60.54033648780636,
       "atr": 2.9836137398386313,
+      "probability_tp": null,
+      "strategy_version": "1.0.0",
+      "status": "CLOSED",
+      "outcome": "EXPIRED",
+      "net_pnl_pct": null,
+      "exit_at_ms": 1796513080006,
+      "exit_price": null
+    },
+    "2h-1796513080006-SHORT": {
+      "trade_id": "2h-1796513080006-SHORT",
+      "prediction_id": "2h-1796513080006-SHORT",
+      "horizon": "2h",
+      "direction": "SHORT",
+      "created_at_ms": 1796513080006,
+      "entry_price": 55.91,
+      "take_profit": 51.7269140970507,
+      "stop_loss": 58.698723935299526,
+      "atr": 2.3239366127496064,
+      "probability_tp": null,
+      "strategy_version": "1.0.0",
+      "status": "OPEN",
+      "outcome": null,
+      "net_pnl_pct": null
+    },
+    "4h-1796513080006-SHORT": {
+      "trade_id": "4h-1796513080006-SHORT",
+      "prediction_id": "4h-1796513080006-SHORT",
+      "horizon": "4h",
+      "direction": "SHORT",
+      "created_at_ms": 1796513080006,
+      "entry_price": 55.91,
+      "take_profit": 50.43930520089115,
+      "stop_loss": 59.557129866072565,
+      "atr": 3.0392748883938046,
       "probability_tp": null,
       "strategy_version": "1.0.0",
       "status": "OPEN",
@@ -5520,6 +5556,340 @@
       "score": -2.75,
       "status": "READY",
       "reason": "校准样本不足，先积累模拟样本"
+    },
+    {
+      "prediction_id": "2h-1796513080006-SHORT",
+      "horizon": "2h",
+      "created_at_ms": 1796513080006,
+      "direction": "SHORT",
+      "entry_price": 55.91,
+      "atr": 2.3239366127496064,
+      "take_profit": 51.7269140970507,
+      "stop_loss": 58.698723935299526,
+      "probability_tp": null,
+      "probability_sl": null,
+      "probability_expired": null,
+      "samples": 5,
+      "strategy_version": "1.0.0",
+      "dimensions": {
+        "trend": {
+          "score": 0,
+          "ma20": 56.4605,
+          "ma60": 56.109833333333334,
+          "ema9": 56.59273405235462,
+          "ema21": 56.44970366065694
+        },
+        "momentum": {
+          "score": 0,
+          "rsi14": 48.25545512791006,
+          "macd_hist": -0.05461825680284296,
+          "bollinger": {
+            "mid": 56.4605,
+            "upper": 57.39412679910123,
+            "lower": 55.52687320089878
+          }
+        },
+        "derivatives_position": {
+          "score": -1,
+          "oi_delta": -20721.47000000067,
+          "oi_previous_available": true
+        },
+        "aggressive_flow": {
+          "score": -1
+        },
+        "sentiment_positioning": {
+          "score": -1,
+          "funding_rate": -7.02625400946e-05
+        },
+        "volatility_risk": {
+          "atr14": 0.6315077520624129,
+          "bollinger_width": 0.03307185728433954
+        },
+        "order_book": {
+          "score": -1,
+          "snapshot_ts": "1796513088303"
+        },
+        "meta": {
+          "close": 55.91,
+          "candle_ts": 1796511600000
+        },
+        "atr_by_horizon": {
+          "2h": 2.3239366127496064,
+          "4h": 3.0392748883938046
+        },
+        "multi_timeframe": {
+          "15m": {
+            "close": 56.25,
+            "trend": {
+              "score": 0,
+              "ma20": 56.4605,
+              "ma60": 56.109833333333334,
+              "ema9": 56.59273405235462,
+              "ema21": 56.44970366065694
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 48.25545512791006,
+              "macd_hist": -0.05461825680284296,
+              "bollinger": {
+                "mid": 56.4605,
+                "upper": 57.39412679910123,
+                "lower": 55.52687320089878
+              }
+            }
+          },
+          "30m": {
+            "close": 56.16,
+            "trend": {
+              "score": 0,
+              "ma20": 55.959500000000006,
+              "ma60": 57.46966666666666,
+              "ema9": 56.52712721487308,
+              "ema21": 56.378467529187816
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 47.5819316038554,
+              "macd_hist": 0.19475482422407245,
+              "bollinger": {
+                "mid": 55.959500000000006,
+                "upper": 57.85285126165221,
+                "lower": 54.0661487383478
+              }
+            }
+          },
+          "1H": {
+            "close": 56.16,
+            "trend": {
+              "score": -1,
+              "ma20": 56.307500000000005,
+              "ma60": 62.123333333333335,
+              "ema9": 56.291470698914246,
+              "ema21": 57.01626750763336
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 42.61591725812699,
+              "macd_hist": 0.46239022342260916,
+              "bollinger": {
+                "mid": 56.307500000000005,
+                "upper": 58.35945394685164,
+                "lower": 54.25554605314837
+              }
+            }
+          },
+          "2H": {
+            "close": 57.19,
+            "trend": {
+              "score": -1,
+              "ma20": 59.66949999999999,
+              "ma60": 67.1075,
+              "ema9": 56.88031950172816,
+              "ema21": 59.50937802343252
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 38.278362785447996,
+              "macd_hist": 0.10248682504244266,
+              "bollinger": {
+                "mid": 59.66949999999999,
+                "upper": 68.37261777468281,
+                "lower": 50.966382225317176
+              }
+            }
+          },
+          "4H": {
+            "close": 56.19,
+            "trend": {
+              "score": -1,
+              "ma20": 64.369,
+              "ma60": 69.28466666666667,
+              "ema9": 58.75928871678992,
+              "ema21": 63.06246051676244
+            },
+            "momentum": {
+              "score": -1,
+              "rsi14": 30.880861154480897,
+              "macd_hist": -1.0776694539535638,
+              "bollinger": {
+                "mid": 64.369,
+                "upper": 76.0555870124686,
+                "lower": 52.68241298753139
+              }
+            }
+          }
+        }
+      },
+      "score": -3.25,
+      "status": "READY",
+      "reason": "校准样本不足，先积累模拟样本"
+    },
+    {
+      "prediction_id": "4h-1796513080006-SHORT",
+      "horizon": "4h",
+      "created_at_ms": 1796513080006,
+      "direction": "SHORT",
+      "entry_price": 55.91,
+      "atr": 3.0392748883938046,
+      "take_profit": 50.43930520089115,
+      "stop_loss": 59.557129866072565,
+      "probability_tp": null,
+      "probability_sl": null,
+      "probability_expired": null,
+      "samples": 5,
+      "strategy_version": "1.0.0",
+      "dimensions": {
+        "trend": {
+          "score": 0,
+          "ma20": 56.4605,
+          "ma60": 56.109833333333334,
+          "ema9": 56.59273405235462,
+          "ema21": 56.44970366065694
+        },
+        "momentum": {
+          "score": 0,
+          "rsi14": 48.25545512791006,
+          "macd_hist": -0.05461825680284296,
+          "bollinger": {
+            "mid": 56.4605,
+            "upper": 57.39412679910123,
+            "lower": 55.52687320089878
+          }
+        },
+        "derivatives_position": {
+          "score": -1,
+          "oi_delta": -20721.47000000067,
+          "oi_previous_available": true
+        },
+        "aggressive_flow": {
+          "score": -1
+        },
+        "sentiment_positioning": {
+          "score": -1,
+          "funding_rate": -7.02625400946e-05
+        },
+        "volatility_risk": {
+          "atr14": 0.6315077520624129,
+          "bollinger_width": 0.03307185728433954
+        },
+        "order_book": {
+          "score": -1,
+          "snapshot_ts": "1796513088303"
+        },
+        "meta": {
+          "close": 55.91,
+          "candle_ts": 1796511600000
+        },
+        "atr_by_horizon": {
+          "2h": 2.3239366127496064,
+          "4h": 3.0392748883938046
+        },
+        "multi_timeframe": {
+          "15m": {
+            "close": 56.25,
+            "trend": {
+              "score": 0,
+              "ma20": 56.4605,
+              "ma60": 56.109833333333334,
+              "ema9": 56.59273405235462,
+              "ema21": 56.44970366065694
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 48.25545512791006,
+              "macd_hist": -0.05461825680284296,
+              "bollinger": {
+                "mid": 56.4605,
+                "upper": 57.39412679910123,
+                "lower": 55.52687320089878
+              }
+            }
+          },
+          "30m": {
+            "close": 56.16,
+            "trend": {
+              "score": 0,
+              "ma20": 55.959500000000006,
+              "ma60": 57.46966666666666,
+              "ema9": 56.52712721487308,
+              "ema21": 56.378467529187816
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 47.5819316038554,
+              "macd_hist": 0.19475482422407245,
+              "bollinger": {
+                "mid": 55.959500000000006,
+                "upper": 57.85285126165221,
+                "lower": 54.0661487383478
+              }
+            }
+          },
+          "1H": {
+            "close": 56.16,
+            "trend": {
+              "score": -1,
+              "ma20": 56.307500000000005,
+              "ma60": 62.123333333333335,
+              "ema9": 56.291470698914246,
+              "ema21": 57.01626750763336
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 42.61591725812699,
+              "macd_hist": 0.46239022342260916,
+              "bollinger": {
+                "mid": 56.307500000000005,
+                "upper": 58.35945394685164,
+                "lower": 54.25554605314837
+              }
+            }
+          },
+          "2H": {
+            "close": 57.19,
+            "trend": {
+              "score": -1,
+              "ma20": 59.66949999999999,
+              "ma60": 67.1075,
+              "ema9": 56.88031950172816,
+              "ema21": 59.50937802343252
+            },
+            "momentum": {
+              "score": 0,
+              "rsi14": 38.278362785447996,
+              "macd_hist": 0.10248682504244266,
+              "bollinger": {
+                "mid": 59.66949999999999,
+                "upper": 68.37261777468281,
+                "lower": 50.966382225317176
+              }
+            }
+          },
+          "4H": {
+            "close": 56.19,
+            "trend": {
+              "score": -1,
+              "ma20": 64.369,
+              "ma60": 69.28466666666667,
+              "ema9": 58.75928871678992,
+              "ema21": 63.06246051676244
+            },
+            "momentum": {
+              "score": -1,
+              "rsi14": 30.880861154480897,
+              "macd_hist": -1.0776694539535638,
+              "bollinger": {
+                "mid": 64.369,
+                "upper": 76.0555870124686,
+                "lower": 52.68241298753139
+              }
+            }
+          }
+        }
+      },
+      "score": -3.25,
+      "status": "READY",
+      "reason": "校准样本不足，先积累模拟样本"
     }
   ],
   "strategy_registry": {
@@ -5533,69 +5903,69 @@
     }
   },
   "optimization_audit": [],
-  "last_successful_run_ms": 1796491710193,
+  "last_successful_run_ms": 1796513080006,
   "data_quality": {
     "ok": true,
     "candles": {
       "5m": {
         "confirmed": 99,
-        "latest_ts": 1796491200000,
+        "latest_ts": 1796512500000,
         "gap_count": 0
       },
       "15m": {
         "confirmed": 99,
-        "latest_ts": 1796490000000,
+        "latest_ts": 1796511600000,
         "gap_count": 0
       },
       "30m": {
         "confirmed": 99,
-        "latest_ts": 1796488200000,
+        "latest_ts": 1796509800000,
         "gap_count": 0
       },
       "1H": {
         "confirmed": 99,
-        "latest_ts": 1796486400000,
+        "latest_ts": 1796508000000,
         "gap_count": 0
       },
       "2H": {
         "confirmed": 99,
-        "latest_ts": 1796479200000,
+        "latest_ts": 1796500800000,
         "gap_count": 0
       },
       "4H": {
         "confirmed": 99,
-        "latest_ts": 1796472000000,
+        "latest_ts": 1796486400000,
         "gap_count": 0
       }
     },
     "derivatives": {
       "open_interest": {
-        "ts": 1796491717476
+        "ts": 1796513087628
       },
       "funding": {
         "ts": 1796515200000
       },
       "mark": {
-        "ts": 1796491717781
+        "ts": 1796513088055
       },
       "order_book": {
-        "ts": 1796491717952
+        "ts": 1796513088303
       },
       "taker": {
-        "ts": 1796491200000
+        "ts": 1796512800000
       },
       "long_short_ratio": {
-        "ts": 1796491500000
+        "ts": 1796512800000
       },
       "ticker": {
-        "ts": 1796491717440
+        "ts": 1796513088069
       }
     },
     "message": "All candle and derivative quality gates passed"
   },
   "market_snapshot": {
-    "oi": 2382161.510000001,
-    "updated_at_ms": 1796491710193
+    "oi": 2361440.0400000005,
+    "updated_at_ms": 1796513080006
   },
   "events": [
     {
@@ -5905,20 +6275,56 @@
       "event": "PAPER_TRADE_OPENED",
       "trade_id": "4h-1796491710193-SHORT",
       "timestamp_ms": 1796491710193
+    },
+    {
+      "event": "TRADE_CLOSED",
+      "trade_id": "2h-1796491710193-SHORT",
+      "outcome": "EXPIRED",
+      "timestamp_ms": 1796513080006
+    },
+    {
+      "event": "TRADE_CLOSED",
+      "trade_id": "4h-1796491710193-SHORT",
+      "outcome": "EXPIRED",
+      "timestamp_ms": 1796513080006
+    },
+    {
+      "event": "PREDICTION_CREATED",
+      "prediction_id": "2h-1796513080006-SHORT",
+      "horizon": "2h",
+      "direction": "SHORT",
+      "timestamp_ms": 1796513080006
+    },
+    {
+      "event": "PAPER_TRADE_OPENED",
+      "trade_id": "2h-1796513080006-SHORT",
+      "timestamp_ms": 1796513080006
+    },
+    {
+      "event": "PREDICTION_CREATED",
+      "prediction_id": "4h-1796513080006-SHORT",
+      "horizon": "4h",
+      "direction": "SHORT",
+      "timestamp_ms": 1796513080006
+    },
+    {
+      "event": "PAPER_TRADE_OPENED",
+      "trade_id": "4h-1796513080006-SHORT",
+      "timestamp_ms": 1796513080006
     }
   ],
   "request_guard": {
     "last_calls": {
-      "candles": 1796491717.3909218,
-      "open-interest": 1796491717.5431902,
-      "funding": 1796491717.692673,
-      "mark": 1796491717.8411207,
-      "book": 1796491718.0193722,
-      "taker": 1796491718.1708353,
-      "ratio": 1796491718.32923,
-      "ticker": 1796491718.4774287
+      "candles": 1796513087.5172336,
+      "open-interest": 1796513087.7260854,
+      "funding": 1796513087.9415755,
+      "mark": 1796513088.1412003,
+      "book": 1796513088.4028318,
+      "taker": 1796513088.6124773,
+      "ratio": 1796513088.8374605,
+      "ticker": 1796513089.025522
     },
     "cooldown_until": 0.0
   },
-  "last_schedule_slot": "202612060116"
+  "last_schedule_slot": "202612060716"
 }
