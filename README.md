@@ -1,5 +1,7 @@
 # SOL 永续合约多维度预测与模拟交易报告
 
+> 仓库说明：本页原有报告及旧监控程序仍为 OKX SOL-USDT-SWAP 模拟系统。新增的 Binance USD-M SOLUSDT 三插件决策核心独立放在 [three_plugin_engine/](three_plugin_engine/README.md)，两套系统的数据源、状态和交易规则相互隔离；新增模块目前不自动调用插件、不做后台监控、不下单。
+
 > 更新时间（北京时间）：2026-12-06 01:28:30 · OKX SOL-USDT-SWAP · 模拟模式
 
 ## 1. 最新预测与交易指令
