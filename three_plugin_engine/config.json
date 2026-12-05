@@ -1,0 +1,105 @@
+{
+  "system": {
+    "name": "Binance SOLUSDT Three-Plugin Decision Engine",
+    "version": "0.1.0",
+    "status": "core_only_adapters_not_implemented",
+    "decision_authority": "unified_engine",
+    "allowed_decisions": [
+      "LONG",
+      "SHORT",
+      "WAIT"
+    ],
+    "automatic_order_submission": false
+  },
+  "instrument": {
+    "exchange": "Binance",
+    "market": "USD-M Futures",
+    "symbol": "SOLUSDT",
+    "contract_type": "PERPETUAL",
+    "base_asset": "SOL",
+    "quote_asset": "USDT",
+    "margin_asset": "USDT"
+  },
+  "account_risk": {
+    "equity_usdt": 1000,
+    "max_total_loss_per_trade_usdt": 10,
+    "max_risk_pct_equity": 1,
+    "max_leverage": 10,
+    "min_net_reward_risk_ratio": 1.5,
+    "fee_pct_per_side": 0.05,
+    "slippage_pct_per_side_reserve": 0.03,
+    "position_rounding": "round_down_to_exchange_step_size"
+  },
+  "timeframes": {
+    "market_structure": [
+      "4h",
+      "1h",
+      "30m",
+      "15m",
+      "5m"
+    ],
+    "traderspy_indicators": [
+      "4h",
+      "1h",
+      "15m"
+    ],
+    "entry_confirmation": "5m",
+    "formal_signal_requires_closed_candle": true
+  },
+  "freshness_seconds": {
+    "last_price_max_age": 5,
+    "order_book_max_age": 5
+  },
+  "signal_lifecycle": {
+    "entry_validity_minutes": 60,
+    "post_entry_tp_sl_validity_minutes": 240,
+    "untriggered_entry_expiry_separate": true,
+    "post_entry_expiry_separate": true,
+    "cancel_immediately_on_structure_invalidation": true
+  },
+  "scoring": {
+    "weights": {
+      "higher_timeframe_trend_4h_1h": 25,
+      "entry_structure_30m_15m": 25,
+      "derivatives_oi_taker_funding": 20,
+      "smart_money_top_traders": 15,
+      "traderspy_signal_and_history": 15
+    },
+    "bands": {
+      "high_quality_candidate_min": 80,
+      "strict_trigger_watch_min": 70,
+      "observation_only_min": 60,
+      "discard_below": 60
+    },
+    "score_is_not_win_probability": true,
+    "long_short_scored_independently": true
+  },
+  "data_source_policy": {
+    "primary": "Binance USD-M SOLUSDT",
+    "traderspy": "Auxiliary analysis; Binance source only for derivatives/positions",
+    "sperax": "Risk calculation only; independently revalidated",
+    "prohibit_okx_hyperliquid_price_substitution": true,
+    "traderspy_30m_indicators_supported": false,
+    "calculate_30m_from_binance_klines": true
+  },
+  "hard_vetoes": [
+    "stale_or_abnormal_primary_market_data",
+    "contract_identity_unverified",
+    "critical_candle_not_closed",
+    "entry_trigger_not_confirmed",
+    "trade_structure_invalidated",
+    "total_risk_exceeds_10_usdt",
+    "leverage_exceeds_10x",
+    "net_reward_risk_below_1_5",
+    "liquidation_safety_unverified_or_insufficient",
+    "critical_risk_calculation_incomplete",
+    "unresolved_material_direction_conflict"
+  ],
+  "capability_gaps": [
+    "No live ChatGPT-plugin adapter in this repository yet.",
+    "No verified Binance USD-M leverage-bracket/liquidation-tier adapter.",
+    "No WebSocket or background five-minute monitor.",
+    "No production signal/trade persistence layer.",
+    "No automatic order submission."
+  ]
+}
