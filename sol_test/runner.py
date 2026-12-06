@@ -52,15 +52,39 @@ def main():
   quality={"ok":False,"message":str(e)};state["data_quality"]=quality;state["request_guard"]={"last_calls":dict(api.last),"cooldown_until":api.cooldown}
   preds=[{"horizon":h,"direction":"BLOCK","entry_price":0,"take_profit":None,"stop_loss":None,"probability_tp":None,"samples":0,"reason":"数据异常，阻断新交易"} for h in HORIZONS]
   render(state,preds,{},quality,now);save(state);print("BLOCK:",e)
+def _number(value, digits=2):
+ if value is None:return "不可用"
+ try:return format(float(value), ",.%df" % digits)
+ except (TypeError,ValueError):return "不可用"
+def _bias(score):
+ if score is None:return "数据不足"
+ try:score=float(score)
+ except (TypeError,ValueError):return "数据不足"
+ return "偏多" if score>0 else "偏空" if score<0 else "中性"
+def _six_dimension_rows(d):
+ specs=[
+  ("trend","趋势结构",lambda v:"收盘 %s；MA20 %s；MA60 %s；EMA9 %s；EMA21 %s" % (_number(v.get("close")),_number(v.get("ma20")),_number(v.get("ma60")),_number(v.get("ema9")),_number(v.get("ema21"))),lambda v:"价格与均线排列显示多头结构" if v.get("score")==1 else "价格与均线排列显示空头结构" if v.get("score")==-1 else "均线方向未形成明确共振"),
+  ("momentum","动能状态",lambda v:"RSI %s；MACD柱 %s" % (_number(v.get("rsi14"),1),_number(v.get("macd_hist"),4)),lambda v:"RSI与MACD动能同步偏强" if v.get("score")==1 else "RSI与MACD动能同步偏弱" if v.get("score")==-1 else "RSI与MACD尚未形成一致方向"),
+  ("derivatives_position","持仓变化",lambda v:"OI变化 %s 张；前值基准 %s" % (_number(v.get("oi_delta")),"可用" if v.get("oi_previous_available") else "不可用"),lambda v:"持仓量较上次采样增加" if v.get("score")==1 else "持仓量较上次采样减少" if v.get("score")==-1 else "持仓量变化中性或缺少有效基准"),
+  ("aggressive_flow","主动买卖力量",lambda v:"主动买入 %s；主动卖出 %s；订单簿偏向 %s" % (_number(v.get("buy_volume")),_number(v.get("sell_volume")),_bias(v.get("order_book_score"))),lambda v:"主动买入量高于主动卖出量" if v.get("score")==1 else "主动卖出量高于主动买入量" if v.get("score")==-1 else "主动买卖量持平或数据不足"),
+  ("sentiment_positioning","市场情绪与仓位",lambda v:"多空账户比 %s；资金费率 %s" % (_number(v.get("long_short_ratio"),3),_number(v.get("funding_rate"),6)),lambda v:"综合仓位与资金费率倾向偏多" if (v.get("score") or 0)>0 else "综合仓位与资金费率倾向偏空" if (v.get("score") or 0)<0 else "情绪与仓位信号中性或数据不足"),
+  ("volatility_risk","波动与风险",lambda v:"ATR14 %s；布林带宽度 %s" % (_number(v.get("atr14")),_number(v.get("bollinger_width"),4)),lambda v:"波动指标可用，需结合ATR设置风险边界" if v.get("atr14") is not None else "波动数据不足，暂不能可靠评估风险")
+ ]
+ lines=["| 分析维度 | 状态 | 关键数据 | 分析结论 |","|---|---|---|---|"]
+ for key,label,data_fn,conclusion_fn in specs:
+  value=d.get(key) if isinstance(d,dict) else None
+  if not isinstance(value,dict):value={}
+  state=_bias(value.get("score")) if key!="volatility_risk" else ("可评估" if value.get("atr14") is not None else "数据不足")
+  lines.append("| %s | %s | %s | %s |" % (label,state,data_fn(value),conclusion_fn(value)))
+ return lines
 def render(s,ps,d,q,now):
  dt=datetime.fromtimestamp(now/1000,timezone.utc)+timedelta(hours=8)
  L=["# SOL 永续合约多维度预测与模拟交易报告","",f"> 更新时间（北京时间）：{dt:%Y-%m-%d %H:%M:%S} · OKX SOL-USDT-SWAP · 模拟模式","","## 1. 最新预测与交易指令","","| 周期 | 方向 | 入场参考价 | 止盈 | 止损 | TP概率 | 样本 | 说明 |","|---|---|---:|---:|---:|---:|---:|---|"]
  for p in ps:
   prob=f'{p["probability_tp"]:.1%}' if p["probability_tp"] is not None else "样本不足"
   L.append(f'| {p["horizon"]} | **{p["direction"]}** | {p["entry_price"]:.2f} | {p["take_profit"]:.2f} | {p["stop_loss"]:.2f} | {prob} | {p["samples"]} | {p["reason"]} |' if p["take_profit"] else f'| {p["horizon"]} | **{p["direction"]}** | — | — | — | 样本不足 | {p["samples"]} | {p["reason"]} |')
- L += ["","## 2. 多周期行情与衍生品图表","","![多周期价格变化](report/multitimeframe_returns.svg)","","![持仓量变化](report/derivatives_oi.svg)","","![主动买卖量](report/taker_flow.svg)","","## 3. 六维市场分析","","| 维度 | 分值 | 关键数据 |","|---|---:|---|"]
- for k,v in d.items():
-  if isinstance(v,dict):L.append(f'| {k} | {v.get("score","—")} | {str(v)[:160]} |')
+ L += ["","## 2. 多周期行情与衍生品图表","","![多周期价格变化](report/multitimeframe_returns.svg)","","![持仓量变化](report/derivatives_oi.svg)","","![主动买卖量](report/taker_flow.svg)","","## 3. 六维市场分析",""]
+ L += _six_dimension_rows(d)
  L += ["","","## 4. 模拟交易绩效","","| 周期 | 方向 | 样本 | TP | SL | 过期 | 歧义 | TP概率 | 胜率 |","|---|---|---:|---:|---:|---:|---:|---:|---:|"]
  for h in HORIZONS:
   for direction in ("LONG","SHORT"):
