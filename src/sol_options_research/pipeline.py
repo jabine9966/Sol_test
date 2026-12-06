@@ -69,14 +69,26 @@ def run_once(settings: Settings) -> dict[str, Any]:
             for item in symbols:
                 symbol = item["symbol"]
                 try:
-                    rows = client.option_klines(
-                        symbol, "1m", previous_start, now_ms, limit=1500
-                    )
-                    if rows:
-                        historical_rows += len(rows)
+                    cursor_ms = previous_start
+                    symbol_rows = 0
+                    while cursor_ms < now_ms:
+                        rows = client.option_klines(
+                            symbol, "1m", cursor_ms, now_ms, limit=1500
+                        )
+                        if not rows:
+                            break
                         store.save_raw(run_id, "historical_option_klines", rows,
                                        "/eapi/v1/klines", symbol)
-                    else:
+                        symbol_rows += len(rows)
+                        last_open_ms = int(rows[-1][0])
+                        next_cursor = last_open_ms + 60_000
+                        if next_cursor <= cursor_ms:
+                            raise RuntimeError("历史K线分页游标未向前推进")
+                        cursor_ms = next_cursor
+                        if len(rows) < 1500:
+                            break
+                    historical_rows += symbol_rows
+                    if symbol_rows == 0:
                         store.save_gap(run_id, "historical_option_klines",
                                        "Binance历史K线接口未返回该区间数据", symbol,
                                        previous_start, now_ms)
