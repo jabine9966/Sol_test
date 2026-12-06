@@ -78,6 +78,7 @@ python -m sol_options_research.cli run
 |---|---:|---|
 | DATABASE_PATH | data/sol_options.sqlite3 | 本地证据数据库 |
 | MAX_SYMBOLS_PER_RUN | 120 | 每次运行最多采集的 SOL 活跃合约数 |
+| INITIAL_BACKFILL_HOURS | 24 | 首次运行回补真实期权 K 线的小时数，不回补或伪造历史盘口 |
 | ORDER_BOOK_DEPTH | 20 | 当前盘口深度档位 |
 | MIN_REQUEST_INTERVAL_SECONDS | 0.25 | 请求间最小等待 |
 | MAX_RETRIES | 4 | 最大重试次数 |
