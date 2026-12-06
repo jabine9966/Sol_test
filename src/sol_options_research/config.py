@@ -13,6 +13,7 @@ class Settings:
     max_retries: int = 4
     min_request_interval_seconds: float = 0.25
     max_symbols_per_run: int = 120
+    initial_backfill_hours: int = 24
     order_book_depth: int = 20
     api_key: str | None = None
 
@@ -25,6 +26,7 @@ class Settings:
             max_retries=max(1, int(os.getenv("MAX_RETRIES", "4"))),
             min_request_interval_seconds=max(0.0, float(os.getenv("MIN_REQUEST_INTERVAL_SECONDS", "0.25"))),
             max_symbols_per_run=max(1, int(os.getenv("MAX_SYMBOLS_PER_RUN", "120"))),
+            initial_backfill_hours=max(1, int(os.getenv("INITIAL_BACKFILL_HOURS", "24"))),
             order_book_depth=int(os.getenv("ORDER_BOOK_DEPTH", "20")),
             api_key=os.getenv("BINANCE_API_KEY") or None,
         )
