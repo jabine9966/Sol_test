@@ -65,6 +65,9 @@ def run_once(settings: Settings) -> dict[str, Any]:
         # Historical backfill is limited to endpoints that actually return history.
         previous_start = store.latest_run_started_ms()
         now_ms = _utc_ms(datetime.now(timezone.utc))
+        if previous_start is None:
+            # First run seeds historical candles only; it does not invent historical books.
+            previous_start = now_ms - settings.initial_backfill_hours * 60 * 60 * 1000
         if previous_start is not None and previous_start < now_ms:
             for item in symbols:
                 symbol = item["symbol"]
