@@ -40,6 +40,8 @@ def tool_args(tool, symbol, interval="15m"):
         low = key.lower()
         if any(x in low for x in ("instid", "instrument_id", "instrumentid", "symbol", "inst_id")):
             args[key] = symbol
+        elif low in ("insttype", "instrument_type"):
+            args[key] = "SWAP"
         elif low in ("bar", "interval", "timeframe", "period"):
             args[key] = interval
         elif low in ("limit", "count", "size"):
@@ -49,6 +51,8 @@ def tool_args(tool, symbol, interval="15m"):
             low = key.lower()
             if any(x in low for x in ("instid", "instrument", "symbol")):
                 args[key] = symbol
+            elif low in ("insttype", "instrument_type"):
+                args[key] = "SWAP"
             elif low in ("bar", "interval", "timeframe", "period"):
                 args[key] = interval
             elif low in ("limit", "count", "size"):
@@ -100,6 +104,9 @@ class RemoteMCP:
         headers = {"Content-Type":"application/json", "Accept":"application/json, text/event-stream",
                    "MCP-Protocol-Version":PROTOCOL_VERSION, "User-Agent":"Sol_test-mcp-healthcheck/1.0"}
         if self.session_id: headers["Mcp-Session-Id"] = self.session_id
+        authorization = os.getenv("BINANCE_MCP_AUTHORIZATION", "").strip()
+        if authorization:
+            headers["Authorization"] = authorization if authorization.lower().startswith("bearer ") else "Bearer " + authorization
         req = urllib.request.Request(self.endpoint, data=json.dumps(payload).encode(), headers=headers, method="POST")
         started = time.perf_counter()
         try:
@@ -117,6 +124,9 @@ class RemoteMCP:
         headers = {"Content-Type":"application/json", "Accept":"application/json, text/event-stream",
                    "MCP-Protocol-Version":PROTOCOL_VERSION}
         if self.session_id: headers["Mcp-Session-Id"] = self.session_id
+        authorization = os.getenv("BINANCE_MCP_AUTHORIZATION", "").strip()
+        if authorization:
+            headers["Authorization"] = authorization if authorization.lower().startswith("bearer ") else "Bearer " + authorization
         req = urllib.request.Request(self.endpoint, data=json.dumps(payload).encode(), headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT): pass
@@ -203,7 +213,13 @@ def main():
         "scope":"public market data only; no credentials; no trading"}
     try: details["binance"] = exercise("Binance", RemoteMCP(BINANCE_URL), "SOLUSDT", checks)
     except Exception as exc:
-        checks.append(Check("Binance: startup/handshake", False, None, f"{type(exc).__name__}: {exc}"))
+        message = f"{type(exc).__name__}: {exc}"
+        if "HTTP 401" in message or "HTTP 403" in message:
+            checks.append(Check("Binance: MCP authentication", False, None,
+                f"Remote endpoint responded but rejected the unauthenticated MCP request ({message}). "
+                "A valid Binance MCP authorization token is required for this runner test."))
+        else:
+            checks.append(Check("Binance: startup/handshake", False, None, message))
     okx = StdioMCP(OKX_COMMAND)
     try:
         okx.start()
