@@ -1,52 +1,48 @@
-name: Exchange MCP availability check
-
+name: SOL perpetual research (manual)
 on:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/check_exchange_mcps.py"
-      - ".github/workflows/exchange-mcp-healthcheck.yml"
   workflow_dispatch:
-
 permissions:
-  contents: read
-
+  contents: write
 concurrency:
-  group: exchange-mcp-healthcheck-main
+  group: sol-research-main
   cancel-in-progress: false
-
 jobs:
-  healthcheck:
-    name: Test Binance and OKX MCP servers
+  research:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
-      - name: Check out main
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run MCP protocol and market-data checks
+      - name: Install MCP client
+        run: pip install -r requirements.txt
+      - name: Run SOL research
         env:
-          BINANCE_MCP_URL: https://agent.binance.com/mcp/agentic
-          BINANCE_MCP_AUTHORIZATION: ${{ secrets.BINANCE_MCP_AUTHORIZATION }}
-          OKX_MCP_COMMAND: npx --yes @okx_ai/okx-trade-mcp@latest --modules market
-          MCP_TIMEOUT_SECONDS: "35"
-        run: python scripts/check_exchange_mcps.py
-      - name: Upload health-check report
+          OKX_INST_ID: SOL-USDT-SWAP
+          TRADERSPY_API_KEY: \${{ secrets.TRADERSPY_API_KEY }}
+        run: python scripts/run_sol_research.py
+      - name: Commit README and signal state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md data/signal_state.json reports/latest-report.md reports/latest-data.json
+          if git diff --cached --quiet; then
+            echo "No report changes."
+          else
+            git commit -m "Update SOL perpetual research report"
+            git push origin HEAD:main
+          fi
+      - name: Upload raw outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: exchange-mcp-healthcheck
-          path: reports/exchange-mcp-healthcheck.*
+          name: sol-research-run
+          path: reports/
           if-no-files-found: warn
-          retention-days: 30
-
-# Workflow remains pinned to the main branch only.
+          retention-days: 14
