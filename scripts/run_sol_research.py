@@ -54,6 +54,16 @@ def rawrows(x):
                 rr=[[float(z) for z in r[:6]] for r in v if len(r)<9 or str(r[8])=="1"]
                 if rr and rr[0][0]>1e11:return sorted(rr,key=lambda z:z[0])
             except Exception:pass
+        if isinstance(v,list) and v and all(isinstance(r,dict) for r in v[:min(3,len(v))]):
+            try:
+                rr=[]
+                for r in v:
+                    if str(r.get("confirm","1")) not in ("1","True","true"):continue
+                    ts=r.get("ts",r.get("timestamp",r.get("time")))
+                    vals=[ts,r.get("open",r.get("o")),r.get("high",r.get("h")),r.get("low",r.get("l")),r.get("close",r.get("c")),r.get("vol",r.get("volume",0))]
+                    rr.append([float(z) for z in vals])
+                if rr and rr[0][0]>1e11:return sorted(rr,key=lambda z:z[0])
+            except Exception:pass
     return []
 def rows(d,k):return [{"ts":int(r[0]),"open":r[1],"high":r[2],"low":r[3],"close":r[4],"volume":r[5]} for r in rawrows(d.get(k))]
 def rsi(c,n=14):
