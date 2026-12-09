@@ -22,6 +22,8 @@ jobs:
           node-version: "22"
       - name: Install MCP client
         run: pip install -r requirements.txt
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/run_sol_research.py
       - name: Run SOL research
         env:
           OKX_INST_ID: SOL-USDT-SWAP
