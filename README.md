@@ -1,34 +1,57 @@
 # Sol_test
 
-本仓库用于验证 Binance 与 OKX 官方 MCP 服务能否在 GitHub Actions 环境中完成连接、协议握手和公开市场数据调用。
+SOL-USDT-SWAP multi-source research framework. OKX MCP is the sole source of truth for strategy candles, prices and signal outcomes.
 
-## MCP 可用性测试
+## Execution
 
-工作流：**.github/workflows/exchange-mcp-healthcheck.yml**
+- Workflow: .github/workflows/exchange-mcp-healthcheck.yml
+- Main script: scripts/run_sol_research.py
+- Trigger: manual only (workflow_dispatch); no schedule and no push trigger.
+- Branch: main only.
+- Each successful run replaces the report section in this README and commits the refreshed report and signal state to main.
+- No orders are placed.
 
-脚本：**scripts/check_exchange_mcps.py**
+## Component responsibilities
 
-每次向 **main** 推送相关文件时自动触发，也支持 GitHub Actions 页面中的手动触发。不会创建或使用其他分支。
+| Component | Responsibility |
+|---|---|
+| OKX MCP | Sole source for SOL perpetual ticker, 5m/15m/30m/1h candles, funding, OI and order book |
+| TraderSpy MCP | Supplementary indicators, AI signal feed/statistics and OKX smart-money context |
+| Sperax Trading Desk MCP | Independent SOL 4h market/risk review |
+| Local Python engine | RSI signal generation, signal lifecycle, 5m TP/SL validation and win-rate statistics |
+| GitHub Actions | Manual orchestration, state persistence and README update |
 
-### 测试项目
+TraderSpy signal/indicator feeds may use other exchanges and are research context only. They do not replace OKX-based strategy signals. Sperax daily-candle backtests are not used as intraday signal validation.
 
-- MCP initialize 握手
-- tools/list 工具发现
-- SOL 永续最新行情
-- SOL 15 分钟 K 线
-- SOL 永续持仓量（OI）
-- SOL 永续资金费率
-- 每次调用的响应延迟与返回数据是否为空
+## Strategy
 
-### 两个 MCP 服务的运行方式
+- RSI(14), independently calculated on 15m and 30m OKX candles.
+- Long: RSI crosses upward through 50 or 70.
+- Short: RSI crosses downward through 50 or 30.
+- Entry reference: trigger candle midpoint (high + low) / 2.
+- Take profit: 1.2%; stop loss: 2.5%, measured from the trigger candle midpoint.
+- 5m OKX candles validate outcomes. Same-candle TP/SL collision is conservatively counted as a stop.
+- Active signals expire after four hours; expired signals are excluded from win-rate denominator.
+- data/signal_state.json persists between Actions runs.
 
-- Binance：官方远程 MCP，https://agent.binance.com/mcp/agentic
-- OKX：在 Actions runner 中启动官方 @okx_ai/okx-trade-mcp，仅加载 market 模块，通过 STDIO 传输 MCP 消息。
+## One-time setup
 
-### 安全边界
+1. Open repository Settings → Secrets and variables → Actions.
+2. Add a repository secret named TRADERSPY_API_KEY.
+3. Generate a personal TraderSpy MCP key and save it as that secret. Never commit the key.
+4. Open Actions → SOL perpetual research (manual) → Run workflow.
 
-仅调用公开行情工具，不需要 API Key，不启用账户、交易或提币模块，不会发送订单。
+OKX market-only MCP does not require an API key. Sperax MCP does not require authentication. If the TraderSpy secret is absent, the workflow still attempts OKX and Sperax and records TraderSpy as unavailable.
 
-### 查看结果
+## Safety
 
-在 GitHub 仓库的 Actions → Exchange MCP availability check 查看运行状态；每次运行还会上传 exchange-mcp-healthcheck 报告 artifact。作业摘要会显示各项检查结果和延迟。
+- OKX MCP starts with --modules market; no account, trading, transfer or withdrawal modules are loaded.
+- TraderSpy and Sperax are read-only research services.
+- No live or simulated orders are submitted.
+- Raw outputs are uploaded as a 14-day Actions artifact; the human-readable report is embedded below.
+
+---
+
+<!-- SOL-REPORT:START -->
+_Run the workflow manually from GitHub Actions to generate the first report._
+<!-- SOL-REPORT:END -->
