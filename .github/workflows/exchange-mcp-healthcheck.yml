@@ -47,3 +47,5 @@ jobs:
           path: reports/exchange-mcp-healthcheck.*
           if-no-files-found: warn
           retention-days: 30
+
+# Workflow remains pinned to the main branch only.
