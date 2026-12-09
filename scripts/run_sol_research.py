@@ -159,10 +159,11 @@ async def main():
     if len(rows(d,"5m"))<10 or len(rows(d,"15m"))<20 or len(rows(d,"30m"))<20:
         raise RuntimeError("OKX candle data incomplete; refusing to generate or evaluate signals")
     key=os.getenv("TRADERSPY_API_KEY","")
-    spy=await remote("https://mcp.traderspy.app/mcp",key,[
-      ("get_technical_indicators",{"symbol":"SOLUSDT","intervals":["15m","1h","4h"],"indicators":["ichimoku","rsi","macd","ema","adx"],"history":3}),
-      ("get_signals",{"coin":"SOL","limit":10}),("get_signal_stats",{"period":"24h"}),
-      ("get_positions",{"source":"okx","symbol":"SOLUSDT","status":"open","limit":10})]) if key else {"_tools":[],"_error":"TRADERSPY_API_KEY secret missing"}
+    try:
+        spy=await remote("https://mcp.traderspy.app/mcp",key,[
+          ("get_technical_indicators",{"symbol":"SOLUSDT","intervals":["15m","1h","4h"],"indicators":["ichimoku","rsi","macd","ema","adx"],"history":3}),
+          ("get_signals",{"coin":"SOL","limit":10}),("get_signal_stats",{"period":"24h"}),
+          ("get_positions",{"source":"okx","symbol":"SOLUSDT","status":"open","limit":10})]) if key else {"_tools":[],"_error":"TRADERSPY_API_KEY secret missing"}
     except Exception as e:
         spy={"_tools":[],"_error":str(e)}
     try:
