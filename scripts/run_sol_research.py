@@ -77,8 +77,12 @@ async def get_okx():
              "funding":call(s,ts,"market_get_funding_rate",{"instId":INST}),
              "oi":call(s,ts,"market_get_open_interest",{"instId":INST}),
              "orderbook":call(s,ts,"market_get_orderbook",{"instId":INST,"sz":20})}
-            vals=await asyncio.gather(*jobs.values(),return_exceptions=True)
-            return {k:({"_error":str(v)} if isinstance(v,Exception) else v) for k,v in zip(jobs,vals)}
+            out={}
+            for k,task in jobs.items():
+                try:out[k]=await task
+                except Exception as e:out[k]={"_error":f"{type(e).__name__}: {e}"}
+                await asyncio.sleep(0.35)
+            return out
 async def remote(url,key,requests):
     h={"User-Agent":"Sol_test/1.0"}
     if key:h["Authorization"]="Bearer "+key.strip().removeprefix("Bearer ")
@@ -88,6 +92,7 @@ async def remote(url,key,requests):
             for n,a in requests:
                 try:out[n]=unpack(await s.call_tool(n,a))
                 except Exception as e:out[n]={"_error":f"{type(e).__name__}: {e}"}
+                await asyncio.sleep(0.3)
             return out
 def load():
     DATA.mkdir(exist_ok=True)
