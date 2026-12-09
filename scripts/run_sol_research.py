@@ -146,7 +146,6 @@ def generate(state,frames):
 def summary(s):
     d=[x for x in s if x["status"] in ("WIN","LOSS")];w=sum(x["status"]=="WIN" for x in d)
     return len(s),sum(x["status"]=="ACTIVE" for x in s),w,len(d)-w,sum(x["status"]=="EXPIRED" for x in s),(round(w/len(d)*100,2) if d else None)
-def brief(x,n=300):return json.dumps(x,ensure_ascii=False,default=str).replace("\n"," ")[:n]
 def scalar_fields(x):
     """Extract recognized market fields without exposing raw MCP payloads."""
     found={}
