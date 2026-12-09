@@ -36,6 +36,7 @@ jobs:
       - name: Run MCP protocol and market-data checks
         env:
           BINANCE_MCP_URL: https://agent.binance.com/mcp/agentic
+          BINANCE_MCP_AUTHORIZATION: ${{ secrets.BINANCE_MCP_AUTHORIZATION }}
           OKX_MCP_COMMAND: npx --yes @okx_ai/okx-trade-mcp@latest --modules market
           MCP_TIMEOUT_SECONDS: "35"
         run: python scripts/check_exchange_mcps.py
