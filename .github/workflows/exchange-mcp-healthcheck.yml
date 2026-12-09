@@ -33,7 +33,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
       - name: Run MCP protocol and market-data checks
         env:
           BINANCE_MCP_URL: https://agent.binance.com/mcp/agentic
