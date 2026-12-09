@@ -53,5 +53,52 @@ OKX market-only MCP does not require an API key. Sperax MCP does not require aut
 ---
 
 <!-- SOL-REPORT:START -->
-_Run the workflow manually from GitHub Actions to generate the first report._
+## SOL 永续研究报告
+
+- UTC运行时间：2026-12-09T16:12:27+00:00
+- 合约：SOL-USDT-SWAP；唯一策略数据源：OKX MCP；仅研究/模拟，不下单
+- 最新15m收盘价：**62.78**
+- K线数量：5m 299 / 15m 199 / 30m 199 / 1h 119
+
+### OKX 行情及衍生品
+
+| 项目 | 数据摘要 |
+|---|---|
+| Ticker | {"tool": "market_get_ticker", "ok": true, "data": {"endpoint": "GET /api/v5/market/ticker", "requestTime": "2026-12-09T16:12:35.892Z", "data": [{"instType": "SWAP", "instId": "SOL-USDT-SWAP", "last": "62.44", "lastSz": "0.5", "askPx": "62.45", "askSz": "656.49", "bidPx": "62.44", "bidSz": "1847.65", |
+| Funding | {"tool": "market_get_funding_rate", "ok": true, "data": {"endpoint": "GET /api/v5/public/funding-rate", "requestTime": "2026-12-09T16:12:38.534Z", "data": [{"formulaType": "withRate", "fundingRate": "-0.0000928616037738", "fundingTime": "1796860800000", "impactValue": "20000.0000000000000000", "inst |
+| OI | {"tool": "market_get_open_interest", "error": true, "type": "ValidationError", "message": "Missing required parameter \"instType\".", "timestamp": "2026-12-09T16:12:38.887Z", "serverVersion": "1.5.2", "capabilities": {"readOnly": false, "hasAuth": false, "demo": false, "moduleAvailability": {"market |
+| Order book | {"tool": "market_get_orderbook", "ok": true, "data": {"endpoint": "GET /api/v5/market/books", "requestTime": "2026-12-09T16:12:39.433Z", "data": [{"asks": [["62.49", "1303.38", "0", "25"], ["62.5", "993.69", "0", "87"], ["62.51", "685.96", "0", "62"], ["62.52", "999.34", "0", "68"], ["62.53", "628.6 |
+
+### TraderSpy 研究与信号参考
+
+- 连接：未连接/未授权；工具数：0
+- 技术指标："TRADERSPY_API_KEY secret missing"
+- AI信号："无结果"
+- 信号统计："无结果"
+- OKX聪明钱仓位："无结果"
+
+### Sperax 独立复核
+
+- 连接：成功；SOL 4h分析："无结果"
+
+### OKX策略信号
+
+RSI(14)趋势穿越：15m/30m独立计算；多头上穿50/70，空头下穿50/30。入场参考为触发K线中点，止盈1.2%，止损2.5%。5m K线验证；同一根5m K线同时触及TP/SL时保守按止损处理。
+
+| 周期 | 方向 | 条件 | 入场 | 止盈 | 止损 | 状态 |
+|---|---|---|---:|---:|---:|---|
+| — | — | 暂无 | — | — | — | — |
+
+### 信号效果统计
+
+- 累计 0；待追踪 0；胜 0；负 0；过期 0
+- 已结算胜率：暂无已结算样本
+- 本轮新增 0；本轮结算 0
+
+### 数据质量与限制
+
+- OKX工具异常：{}
+- TraderSpy信号/指标可能使用其他交易所行情，只作为辅助研究，不覆盖OKX策略信号。
+- Sperax用于独立市场/风险复核，不将其日线回测当作15m/30m胜率。
+- 本程序不提交订单；历史统计不代表未来收益。
 <!-- SOL-REPORT:END -->
