@@ -51,8 +51,8 @@ def rawrows(x):
     for v in walk(x):
         if isinstance(v,list) and v and all(isinstance(r,(list,tuple)) and len(r)>=6 for r in v[:min(3,len(v))]):
             try:
-                rr=[[float(z) for z in r[:6]] for r in v]
-                if rr[0][0]>1e11:return sorted(rr,key=lambda z:z[0])
+                rr=[[float(z) for z in r[:6]] for r in v if len(r)<9 or str(r[8])=="1"]
+                if rr and rr[0][0]>1e11:return sorted(rr,key=lambda z:z[0])
             except Exception:pass
     return []
 def rows(d,k):return [{"ts":int(r[0]),"open":r[1],"high":r[2],"low":r[3],"close":r[4],"volume":r[5]} for r in rawrows(d.get(k))]
@@ -121,8 +121,9 @@ def generate(state,frames):
         for side,rule in tr:
             sid=f"RSI14-{tf}-{rule}-{b['ts']}"
             if sid in known:continue
-            q={"id":sid,"tf":tf,"side":side,"rule":rule,"ts":b["ts"],
-             "created":datetime.fromtimestamp(b["ts"]/1000,timezone.utc).isoformat(),
+            signal_ts=b["ts"]+(15 if tf=="15m" else 30)*60*1000
+            q={"id":sid,"tf":tf,"side":side,"rule":rule,"ts":signal_ts,
+             "created":datetime.fromtimestamp(signal_ts/1000,timezone.utc).isoformat(),
              "entry":round(mid,4),"tp":round(mid*(1.012 if side=="LONG" else .988),4),
              "sl":round(mid*(.975 if side=="LONG" else 1.025),4),"status":"ACTIVE"}
             state["signals"].append(q);new.append(q);known.add(sid)
@@ -155,12 +156,19 @@ def make_report(d,spy,sp,state,new,done):
     return "\n".join(a)
 async def main():
     print("Connecting OKX MCP");d=await get_okx()
+    if len(rows(d,"5m"))<10 or len(rows(d,"15m"))<20 or len(rows(d,"30m"))<20:
+        raise RuntimeError("OKX candle data incomplete; refusing to generate or evaluate signals")
     key=os.getenv("TRADERSPY_API_KEY","")
     spy=await remote("https://mcp.traderspy.app/mcp",key,[
       ("get_technical_indicators",{"symbol":"SOLUSDT","intervals":["15m","1h","4h"],"indicators":["ichimoku","rsi","macd","ema","adx"],"history":3}),
       ("get_signals",{"coin":"SOL","limit":10}),("get_signal_stats",{"period":"24h"}),
       ("get_positions",{"source":"okx","symbol":"SOLUSDT","status":"open","limit":10})]) if key else {"_tools":[],"_error":"TRADERSPY_API_KEY secret missing"}
-    sp=await remote("https://chat.sperax.io/webapi/mcp/trading-copilot",None,[("analyze_coin",{"symbol":"SOL","interval":"4h"})])
+    except Exception as e:
+        spy={"_tools":[],"_error":str(e)}
+    try:
+        sp=await remote("https://chat.sperax.io/webapi/mcp/trading-copilot",None,[("analyze_coin",{"symbol":"SOL","interval":"4h"})])
+    except Exception as e:
+        sp={"_tools":[],"_error":str(e)}
     state=load();done=resolve(state["signals"],rows(d,"5m"))
     new=generate(state,{"15m":rows(d,"15m"),"30m":rows(d,"30m")})
     state["last_run"]=NOW.isoformat();save(state);txt=make_report(d,spy,sp,state,new,done)
