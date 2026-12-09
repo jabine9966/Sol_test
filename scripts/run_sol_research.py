@@ -85,7 +85,7 @@ async def get_okx():
             jobs={"ticker":call(s,ts,"market_get_ticker",{"instId":INST}),
              "5m":candles("5m",300),"15m":candles("15m",200),"30m":candles("30m",200),"1h":candles("1H",120),
              "funding":call(s,ts,"market_get_funding_rate",{"instId":INST}),
-             "oi":call(s,ts,"market_get_open_interest",{"instId":INST}),
+             "oi":call(s,ts,"market_get_open_interest",{"instType":"SWAP","instId":INST}),
              "orderbook":call(s,ts,"market_get_orderbook",{"instId":INST,"sz":20})}
             out={}
             for k,task in jobs.items():
@@ -147,27 +147,111 @@ def summary(s):
     d=[x for x in s if x["status"] in ("WIN","LOSS")];w=sum(x["status"]=="WIN" for x in d)
     return len(s),sum(x["status"]=="ACTIVE" for x in s),w,len(d)-w,sum(x["status"]=="EXPIRED" for x in s),(round(w/len(d)*100,2) if d else None)
 def brief(x,n=300):return json.dumps(x,ensure_ascii=False,default=str).replace("\n"," ")[:n]
+def scalar_fields(x):
+    """Extract recognized market fields without exposing raw MCP payloads."""
+    found={}
+    labels={
+      "last":"最新价","lastPx":"最新价","lastPrice":"最新价","open24h":"24小时开盘价",
+      "high24h":"24小时最高价","low24h":"24小时最低价","vol24h":"24小时成交量",
+      "volCcy24h":"24小时成交额","change24h":"24小时涨跌幅","sodUtc8":"UTC+8日开盘价",
+      "fundingRate":"当前资金费率","nextFundingRate":"下一期资金费率","fundingTime":"下次结算时间",
+      "oi":"未平仓合约量","oiCcy":"未平仓合约价值","instId":"合约",
+      "bidPx":"买一价","askPx":"卖一价","bidSz":"买一量","askSz":"卖一量",
+      "symbol":"交易对","interval":"周期","timeframe":"周期","signal":"信号",
+      "side":"方向","direction":"方向","confidence":"置信度","score":"评分",
+      "entry":"入场价","entryPrice":"入场价","takeProfit":"止盈价","stopLoss":"止损价",
+      "price":"价格","rsi":"RSI","macd":"MACD","adx":"ADX"
+    }
+    def visit(v):
+        if isinstance(v,dict):
+            for k,z in v.items():
+                if k in labels and isinstance(z,(str,int,float)) and str(z).strip():
+                    found.setdefault(labels[k],str(z))
+                visit(z)
+        elif isinstance(v,list):
+            for z in v[:8]: visit(z)
+    visit(x)
+    return found
+def human_data(x, kind):
+    if isinstance(x,dict) and x.get("_error"):
+        msg=str(x["_error"])
+        if "secret missing" in msg:return "未配置访问密钥，本模块已跳过。"
+        if "Missing required parameter" in msg:return "接口参数不完整，当前未取得数据。"
+        return "连接或接口调用失败，未取得有效数据。"
+    if isinstance(x,dict) and x.get("error"):
+        return "接口返回错误，未取得有效数据。"
+    f=scalar_fields(x)
+    preferred={
+      "ticker":["合约","最新价","24小时开盘价","24小时最高价","24小时最低价","24小时成交量","24小时成交额"],
+      "funding":["当前资金费率","下一期资金费率","下次结算时间"],
+      "oi":["未平仓合约量","未平仓合约价值"],
+      "orderbook":["买一价","买一量","卖一价","卖一量"],
+    }.get(kind,["最新价","价格","RSI","MACD","ADX","方向","信号","置信度","入场价","止盈价","止损价"])
+    parts=[f"{k}：{f[k]}" for k in preferred if k in f]
+    if kind=="orderbook":
+        def find_book(v):
+            if isinstance(v,dict):
+                if isinstance(v.get("bids"),list) and isinstance(v.get("asks"),list):return v
+                for z in v.values():
+                    q=find_book(z)
+                    if q:return q
+            elif isinstance(v,list):
+                for z in v:
+                    q=find_book(z)
+                    if q:return q
+            return None
+        b=find_book(x)
+        if b:
+            try:
+                bids=b["bids"][:5];asks=b["asks"][:5]
+                bq=sum(float(z[1]) for z in bids);aq=sum(float(z[1]) for z in asks)
+                parts += [f"买盘前5档数量：{bq:.2f}",f"卖盘前5档数量：{aq:.2f}"]
+            except Exception:pass
+    if parts:return "；".join(parts)
+    if kind=="oi":return "本轮未取得可识别的持仓量字段。"
+    if kind=="trader":return "已连接并收到返回，但未识别出可展示的指标字段；原始结构已隐藏。"
+    return "已收到返回，但未识别出可展示的数据字段；原始结构已隐藏。"
 def make_report(d,spy,sp,state,new,done):
-    r5=rows(d,"5m");r15=rows(d,"15m");r30=rows(d,"30m");r1=rows(d,"1h");p=r15[-1]["close"] if r15 else None
+    r5=rows(d,"5m");r15=rows(d,"15m");r30=rows(d,"30m");r1=rows(d,"1h")
+    p=r15[-1]["close"] if r15 else None
     total,active,w,l,exp,wr=summary(state["signals"])
-    a=["## SOL 永续研究报告","",f"- UTC运行时间：{NOW.isoformat(timespec='seconds')}",f"- 合约：{INST}；唯一策略数据源：OKX MCP；仅研究/模拟，不下单",
-       f"- 最新15m收盘价：**{p:,.2f}**" if p else "- 最新15m收盘价：不可用",
-       f"- K线数量：5m {len(r5)} / 15m {len(r15)} / 30m {len(r30)} / 1h {len(r1)}","","### OKX 行情及衍生品","",
-       "| 项目 | 数据摘要 |","|---|---|",f"| Ticker | {brief(d.get('ticker'))} |",f"| Funding | {brief(d.get('funding'))} |",f"| OI | {brief(d.get('oi'))} |",f"| Order book | {brief(d.get('orderbook'))} |",
-       "","### TraderSpy 研究与信号参考","",f"- 连接：{'成功' if spy.get('_tools') else '未连接/未授权'}；工具数：{len(spy.get('_tools',[]))}",
-       f"- 技术指标：{brief(spy.get('technical_indicators',spy.get('_error','无结果')),700)}",
-       f"- AI信号：{brief(spy.get('signals','无结果'),600)}",f"- 信号统计：{brief(spy.get('signal_stats','无结果'),400)}",
-       f"- OKX聪明钱仓位：{brief(spy.get('okx_positions','无结果'),400)}",
-       "","### Sperax 独立复核","",f"- 连接：{'成功' if sp.get('_tools') else '未连接'}；SOL 4h分析：{brief(sp.get('analysis','无结果'),900)}",
-       "","### OKX策略信号","",
-       "RSI(14)趋势穿越：15m/30m独立计算；多头上穿50/70，空头下穿50/30。入场参考为触发K线中点，止盈1.2%，止损2.5%。5m K线验证；同一根5m K线同时触及TP/SL时保守按止损处理。","",
-       "| 周期 | 方向 | 条件 | 入场 | 止盈 | 止损 | 状态 |","|---|---|---|---:|---:|---:|---|"]
-    for q in state["signals"][-20:][::-1]:a.append(f"| {q['tf']} | {q['side']} | {q['rule']} | {q['entry']:.2f} | {q['tp']:.2f} | {q['sl']:.2f} | {q['status']} |")
-    if not state["signals"]:a.append("| — | — | 暂无 | — | — | — | — |")
-    a += ["","### 信号效果统计","",f"- 累计 {total}；待追踪 {active}；胜 {w}；负 {l}；过期 {exp}",f"- 已结算胜率：{wr}%" if wr is not None else "- 已结算胜率：暂无已结算样本",f"- 本轮新增 {len(new)}；本轮结算 {len(done)}",
-      "","### 数据质量与限制","",f"- OKX工具异常：{brief({k:v for k,v in d.items() if isinstance(v,dict) and '_error' in v},800)}",
-      "- TraderSpy信号/指标可能使用其他交易所行情，只作为辅助研究，不覆盖OKX策略信号。","- Sperax用于独立市场/风险复核，不将其日线回测当作15m/30m胜率。",
-      "- 本程序不提交订单；历史统计不代表未来收益。",""]
+    a=["## SOL 永续合约研究报告","",
+       f"- 运行时间（UTC）：{NOW.isoformat(timespec='seconds')}",
+       f"- 合约：{INST}；策略行情数据源：OKX；仅研究与模拟，不执行交易",
+       f"- 最新15分钟收盘价：**{p:,.2f} USDT**" if p else "- 最新15分钟收盘价：不可用",
+       f"- 有效K线数量：5分钟 {len(r5)} / 15分钟 {len(r15)} / 30分钟 {len(r30)} / 1小时 {len(r1)}",
+       "","### 一、OKX 行情与衍生品数据","",
+       "| 数据项目 | 本轮结果 |","|---|---|",
+       f"| 最新行情 | {human_data(d.get('ticker'),'ticker')} |",
+       f"| 资金费率 | {human_data(d.get('funding'),'funding')} |",
+       f"| 未平仓量 | {human_data(d.get('oi'),'oi')} |",
+       f"| 订单簿 | {human_data(d.get('orderbook'),'orderbook')} |",
+       "","### 二、TraderSpy 辅助研究","",
+       f"- 连接状态：{'已连接' if spy.get('_tools') else '未连接或未授权'}",
+       f"- 技术指标：{human_data(spy.get('technical_indicators',spy.get('_error')),'trader')}",
+       f"- AI 信号：{human_data(spy.get('signals'),'trader')}",
+       f"- 信号统计：{human_data(spy.get('signal_stats'),'trader')}",
+       f"- OKX 聪明钱仓位：{human_data(spy.get('okx_positions'),'trader')}",
+       "","### 三、Sperax 独立复核","",
+       f"- 连接状态：{'已连接' if sp.get('_tools') else '未连接'}",
+       f"- SOL 4小时分析：{human_data(sp.get('analysis',sp.get('_error')),'trader')}",
+       "","### 四、OKX 策略信号","",
+       "策略：RSI(14)趋势穿越。分别计算15分钟和30分钟周期；RSI上穿50或70产生多头信号，下穿50或30产生空头信号。参考入场价为触发K线中点，止盈幅度1.2%，止损幅度2.5%。使用5分钟K线验证结果；同一根K线同时触及止盈和止损时，按止损计。",
+       "","| 周期 | 方向 | 触发条件 | 参考入场价 | 止盈价 | 止损价 | 状态 |",
+       "|---|---|---|---:|---:|---:|---|"]
+    for q in state["signals"][-20:][::-1]:
+        side="做多" if q["side"]=="LONG" else "做空"
+        a.append(f"| {q['tf']} | {side} | {q['rule']} | {q['entry']:.2f} | {q['tp']:.2f} | {q['sl']:.2f} | {q['status']} |")
+    if not state["signals"]:a.append("| — | — | 暂无有效信号 | — | — | — | — |")
+    a += ["","### 五、信号历史统计","",
+      f"- 累计信号：{total}；待追踪：{active}；止盈：{w}；止损：{l}；超时：{exp}",
+      f"- 已结算信号胜率：{wr}%" if wr is not None else "- 已结算信号胜率：暂无已结算样本",
+      f"- 本轮新增信号：{len(new)}；本轮完成结算：{len(done)}",
+      "","### 六、数据质量说明","",
+      f"- OKX 数据异常项目：{', '.join(k for k,v in d.items() if isinstance(v,dict) and '_error' in v) or '无'}",
+      "- TraderSpy 仅作为辅助参考，其信号或指标可能采用其他交易所数据，不替代OKX策略数据。",
+      "- Sperax 用于独立市场与风险复核，不以日线回测结果代替盘中信号验证。",
+      "- 本程序不会提交订单；历史统计不代表未来表现。",""]
     return "\n".join(a)
 async def main():
     print("Connecting OKX MCP");d=await get_okx()
