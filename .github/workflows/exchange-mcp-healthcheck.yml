@@ -1,0 +1,50 @@
+name: Exchange MCP availability check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/check_exchange_mcps.py"
+      - ".github/workflows/exchange-mcp-healthcheck.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exchange-mcp-healthcheck-main
+  cancel-in-progress: false
+
+jobs:
+  healthcheck:
+    name: Test Binance and OKX MCP servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Run MCP protocol and market-data checks
+        env:
+          BINANCE_MCP_URL: https://agent.binance.com/mcp/agentic
+          OKX_MCP_COMMAND: npx --yes @okx_ai/okx-trade-mcp@latest --modules market
+          MCP_TIMEOUT_SECONDS: "35"
+        run: python scripts/check_exchange_mcps.py
+      - name: Upload health-check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exchange-mcp-healthcheck
+          path: reports/exchange-mcp-healthcheck.*
+          if-no-files-found: warn
+          retention-days: 30
