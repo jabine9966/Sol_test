@@ -1,104 +1,61 @@
-# Sol_test
+# SOL 永续合约研究系统
 
-SOL-USDT-SWAP multi-source research framework. OKX MCP is the sole source of truth for strategy candles, prices and signal outcomes.
+本项目用于研究 OKX 的 SOL-USDT 永续合约，结合多个只读数据源和本地 Python 策略引擎，生成市场观察、交易信号及历史信号统计。**本项目只做研究与模拟，不会提交真实订单。**
 
-## Execution
+## 一、如何运行
 
-- Workflow: .github/workflows/exchange-mcp-healthcheck.yml
-- Main script: scripts/run_sol_research.py
-- Trigger: manual only (workflow_dispatch); no schedule and no push trigger.
-- Branch: main only.
-- Each successful run replaces the report section in this README and commits the refreshed report and signal state to main.
-- No orders are placed.
+- 工作流文件：`.github/workflows/exchange-mcp-healthcheck.yml`
+- 主程序：`scripts/run_sol_research.py`
+- 运行方式：仅允许在 GitHub Actions 页面手动触发。
+- 代码分支：`main`。
+- 不设置定时任务，也不因代码推送自动运行。
+- 每次成功运行后，程序会更新本文件下方的研究报告，并将信号状态保存到仓库。
 
-## Component responsibilities
+## 二、数据源分工
 
-| Component | Responsibility |
+| 数据源 | 用途 |
 |---|---|
-| OKX MCP | Sole source for SOL perpetual ticker, 5m/15m/30m/1h candles, funding, OI and order book |
-| TraderSpy MCP | Supplementary indicators, AI signal feed/statistics and OKX smart-money context |
-| Sperax Trading Desk MCP | Independent SOL 4h market/risk review |
-| Local Python engine | RSI signal generation, signal lifecycle, 5m TP/SL validation and win-rate statistics |
-| GitHub Actions | Manual orchestration, state persistence and README update |
+| OKX MCP | SOL 永续行情、5分钟/15分钟/30分钟/1小时K线、资金费率、未平仓量和订单簿；策略信号以OKX数据为准 |
+| TraderSpy MCP | 辅助技术指标、AI信号、信号统计及聪明钱仓位参考 |
+| Sperax Trading Desk MCP | 对SOL未来市场走势和风险进行独立复核 |
+| 本地 Python 策略引擎 | 计算RSI信号、管理信号状态、使用5分钟K线验证止盈止损并统计胜率 |
+| GitHub Actions | 手动启动研究程序、保存信号状态、更新本文件 |
 
-TraderSpy signal/indicator feeds may use other exchanges and are research context only. They do not replace OKX-based strategy signals. Sperax daily-candle backtests are not used as intraday signal validation.
+TraderSpy 的部分指标或信号可能来自其他交易所，只作为辅助信息，不替代OKX行情。Sperax的日线回测不用于代替15分钟、30分钟信号的盘中验证。
 
-## Strategy
+## 三、当前策略规则
 
-- RSI(14), independently calculated on 15m and 30m OKX candles.
-- Long: RSI crosses upward through 50 or 70.
-- Short: RSI crosses downward through 50 or 30.
-- Entry reference: trigger candle midpoint (high + low) / 2.
-- Take profit: 1.2%; stop loss: 2.5%, measured from the trigger candle midpoint.
-- 5m OKX candles validate outcomes. Same-candle TP/SL collision is conservatively counted as a stop.
-- Active signals expire after four hours; expired signals are excluded from win-rate denominator.
-- data/signal_state.json persists between Actions runs.
+- 指标：RSI(14)，分别在OKX的15分钟和30分钟K线上计算。
+- 做多条件：RSI向上穿越50或70。
+- 做空条件：RSI向下穿越50或30。
+- 参考入场价：触发K线的中点，即（最高价＋最低价）÷2。
+- 止盈：相对参考入场价1.2%。
+- 止损：相对参考入场价2.5%。
+- 结果验证：使用OKX 5分钟K线；同一根5分钟K线同时触及止盈和止损时，保守按止损计算。
+- 信号最长追踪4小时；超时单独统计，不计入胜率。
+- 信号状态保存在 `data/signal_state.json`，供后续运行继续追踪。
 
-## One-time setup
+## 四、首次配置
 
-1. Open repository Settings → Secrets and variables → Actions.
-2. Add a repository secret named TRADERSPY_API_KEY.
-3. Generate a personal TraderSpy MCP key and save it as that secret. Never commit the key.
-4. Open Actions → SOL perpetual research (manual) → Run workflow.
+1. 打开仓库的 Settings → Secrets and variables → Actions。
+2. 如需启用TraderSpy，在仓库 Secrets 中新增 `TRADERSPY_API_KEY`。
+3. 将TraderSpy提供的个人MCP密钥填入该Secret。不要把密钥写进代码或README。
+4. 打开 Actions，选择“SOL perpetual research (manual)”，点击“Run workflow”。
 
-OKX market-only MCP does not require an API key. Sperax MCP does not require authentication. If the TraderSpy secret is absent, the workflow still attempts OKX and Sperax and records TraderSpy as unavailable.
+**不配置TraderSpy密钥也可以运行。** 此时TraderSpy模块会显示未启用，OKX和Sperax仍会照常尝试连接。OKX市场只读模块不需要交易API密钥；本项目不会加载账户交易功能。
 
-## Safety
+## 五、报告与数据安全
 
-- OKX MCP starts with --modules market; no account, trading, transfer or withdrawal modules are loaded.
-- TraderSpy and Sperax are read-only research services.
-- No live or simulated orders are submitted.
-- Raw outputs are uploaded as a 14-day Actions artifact; the human-readable report is embedded below.
+- 每次成功运行后，最新研究报告会写入本README，直接打开仓库即可查看。
+- 原始运行数据作为GitHub Actions Artifact保存14天，不直接粘贴到README。
+- OKX MCP仅启动市场数据模块。
+- 不读取账户资产，不执行下单、转账或提现。
+- 报告中的信号和历史统计仅供研究，不构成收益保证。
 
 ---
 
 <!-- SOL-REPORT:START -->
-## SOL 永续研究报告
+## SOL 永续合约研究报告
 
-- UTC运行时间：2026-12-09T16:12:27+00:00
-- 合约：SOL-USDT-SWAP；唯一策略数据源：OKX MCP；仅研究/模拟，不下单
-- 最新15m收盘价：**62.78**
-- K线数量：5m 299 / 15m 199 / 30m 199 / 1h 119
-
-### OKX 行情及衍生品
-
-| 项目 | 数据摘要 |
-|---|---|
-| Ticker | {"tool": "market_get_ticker", "ok": true, "data": {"endpoint": "GET /api/v5/market/ticker", "requestTime": "2026-12-09T16:12:35.892Z", "data": [{"instType": "SWAP", "instId": "SOL-USDT-SWAP", "last": "62.44", "lastSz": "0.5", "askPx": "62.45", "askSz": "656.49", "bidPx": "62.44", "bidSz": "1847.65", |
-| Funding | {"tool": "market_get_funding_rate", "ok": true, "data": {"endpoint": "GET /api/v5/public/funding-rate", "requestTime": "2026-12-09T16:12:38.534Z", "data": [{"formulaType": "withRate", "fundingRate": "-0.0000928616037738", "fundingTime": "1796860800000", "impactValue": "20000.0000000000000000", "inst |
-| OI | {"tool": "market_get_open_interest", "error": true, "type": "ValidationError", "message": "Missing required parameter \"instType\".", "timestamp": "2026-12-09T16:12:38.887Z", "serverVersion": "1.5.2", "capabilities": {"readOnly": false, "hasAuth": false, "demo": false, "moduleAvailability": {"market |
-| Order book | {"tool": "market_get_orderbook", "ok": true, "data": {"endpoint": "GET /api/v5/market/books", "requestTime": "2026-12-09T16:12:39.433Z", "data": [{"asks": [["62.49", "1303.38", "0", "25"], ["62.5", "993.69", "0", "87"], ["62.51", "685.96", "0", "62"], ["62.52", "999.34", "0", "68"], ["62.53", "628.6 |
-
-### TraderSpy 研究与信号参考
-
-- 连接：未连接/未授权；工具数：0
-- 技术指标："TRADERSPY_API_KEY secret missing"
-- AI信号："无结果"
-- 信号统计："无结果"
-- OKX聪明钱仓位："无结果"
-
-### Sperax 独立复核
-
-- 连接：成功；SOL 4h分析："无结果"
-
-### OKX策略信号
-
-RSI(14)趋势穿越：15m/30m独立计算；多头上穿50/70，空头下穿50/30。入场参考为触发K线中点，止盈1.2%，止损2.5%。5m K线验证；同一根5m K线同时触及TP/SL时保守按止损处理。
-
-| 周期 | 方向 | 条件 | 入场 | 止盈 | 止损 | 状态 |
-|---|---|---|---:|---:|---:|---|
-| — | — | 暂无 | — | — | — | — |
-
-### 信号效果统计
-
-- 累计 0；待追踪 0；胜 0；负 0；过期 0
-- 已结算胜率：暂无已结算样本
-- 本轮新增 0；本轮结算 0
-
-### 数据质量与限制
-
-- OKX工具异常：{}
-- TraderSpy信号/指标可能使用其他交易所行情，只作为辅助研究，不覆盖OKX策略信号。
-- Sperax用于独立市场/风险复核，不将其日线回测当作15m/30m胜率。
-- 本程序不提交订单；历史统计不代表未来收益。
+尚未生成修复后的报告。请在 GitHub Actions 中手动运行“SOL perpetual research (manual)”工作流；运行成功后，本区域将自动更新为中文摘要报告。
 <!-- SOL-REPORT:END -->
