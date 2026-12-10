@@ -1,0 +1,9 @@
+[Unit]
+Description=Trigger SOL signal-tracking GitHub Actions workflow
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sol-actions-trigger.env
+ExecStart=/usr/bin/python3 /opt/sol-actions-trigger/trigger_actions.py
+TimeoutStartSec=120
+UMask=0077
