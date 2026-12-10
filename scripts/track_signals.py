@@ -45,6 +45,10 @@ def floor_minute(dt: datetime) -> int:
     return int(dt.timestamp() * 1000) // BAR_MS * BAR_MS
 
 
+def ceil_minute_ms(timestamp_ms: int) -> int:
+    return ((timestamp_ms + BAR_MS - 1) // BAR_MS) * BAR_MS
+
+
 def okx_candles(start_ms: int, end_ms: int) -> list[dict[str, Any]]:
     """Fetch the requested range from OKX history-candles, paging backwards."""
     if end_ms < start_ms:
@@ -136,12 +140,16 @@ def process_signal(row: dict[str, str], now_dt: datetime) -> None:
 
         status = row.get("entry_status") or "PENDING"
         if status == "PENDING":
-            end_ms = min(entry_deadline_ms, now_ms - BAR_MS)
-            if end_ms < created_ms:
+            # Use only 1m bars fully contained in the validity window. This avoids
+            # counting a candle that began before creation or ended after expiry.
+            start_bar_ms = ceil_minute_ms(created_ms)
+            end_bar_ms = min(floor_minute(datetime.fromtimestamp(entry_deadline_ms / 1000, timezone.utc)) - BAR_MS,
+                             floor_minute(datetime.fromtimestamp(now_ms / 1000, timezone.utc)) - BAR_MS)
+            if end_bar_ms < start_bar_ms:
                 row["data_status"] = "WAITING_FOR_CLOSED_CANDLES"
                 return
-            candles = okx_candles(floor_minute(parse_time(row["created_at"])), floor_minute(datetime.fromtimestamp(end_ms / 1000, timezone.utc)))
-            if not complete_minute_coverage(candles, created_ms, end_ms):
+            candles = okx_candles(start_bar_ms, end_bar_ms)
+            if not complete_minute_coverage(candles, start_bar_ms, end_bar_ms):
                 set_incomplete(row, now_s, "ENTRY_CANDLE_GAP")
                 return
             hit = None
@@ -179,7 +187,10 @@ def process_signal(row: dict[str, str], now_dt: datetime) -> None:
         result_deadline_ms = int(result_deadline_dt.timestamp() * 1000)
         # Start after the entry-touch minute to avoid assuming intraminute event order.
         result_start_ms = int(hit_dt.timestamp() * 1000) + BAR_MS
-        result_end_ms = min(result_deadline_ms, now_ms - BAR_MS)
+        result_end_ms = min(
+            floor_minute(result_deadline_dt) - BAR_MS,
+            floor_minute(datetime.fromtimestamp(now_ms / 1000, timezone.utc)) - BAR_MS,
+        )
         if result_end_ms < result_start_ms:
             row["data_status"] = "WAITING_FOR_RESULT_CANDLES"
             return
