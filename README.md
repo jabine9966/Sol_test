@@ -68,3 +68,18 @@ python scripts/track_signals.py
 ## 当前初始化状态
 
 仓库已建立空白指令总表和统计文件。没有虚构历史指令，也没有生成虚假的交易结果。首次真实指令须由 ChatGPT 完成三插件协同分析并写入总表。
+
+## 轻服务器触发接口
+
+轻服务器可通过 GitHub REST API 手动触发工作流：
+
+- 方法：`POST`
+- URL：`https://api.github.com/repos/jabine9966/Sol_test/actions/workflows/track-signals.yml/dispatches`
+- Header：`Accept: application/vnd.github+json`
+- Header：`Authorization: Bearer <你的GitHub_TOKEN>`
+- Header：`X-GitHub-Api-Version: 2022-11-28`
+- JSON Body：`{"ref":"main"}`
+
+Token 应使用最小权限，至少授予该仓库 **Actions: write**。不要把 Token 写入仓库、README 或日志；放在轻服务器的环境变量/密钥管理中。成功请求通常返回 HTTP 204。
+
+也可使用 GitHub 页面进入 Actions，选择该工作流并点击 Run workflow。
