@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T07:30:09Z",
+  "generated_at": "2026-12-14T08:00:11Z",
   "validation_source": "OKX",
   "instrument": "SOL-USDT-SWAP",
   "methodology": "OKX 1m candle price-touch validation; not Binance actual fills",
@@ -11,10 +11,10 @@
     "touch_probability": 0.375
   },
   "post_entry": {
-    "evaluated": 2,
+    "evaluated": 3,
     "win": 0,
     "loss": 0,
-    "expired_tp_sl": 2,
+    "expired_tp_sl": 3,
     "ambiguous": 0,
     "incomplete": 0,
     "tp_probability": 0.0,
@@ -39,7 +39,7 @@
       "entry_touched": 3,
       "entry_expired": 4,
       "entry_touch_probability": 0.428571,
-      "post_entry_evaluated": 2,
+      "post_entry_evaluated": 3,
       "win": 0,
       "loss": 0,
       "tp_probability": 0.0
