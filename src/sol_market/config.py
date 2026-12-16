@@ -1,9 +1,7 @@
 """Runtime configuration. Secrets are read only from environment variables."""
 from __future__ import annotations
-
 import os
 from dataclasses import dataclass
-
 
 @dataclass(frozen=True)
 class Settings:
@@ -15,18 +13,18 @@ class Settings:
     whale_data_gateway_url: str = os.getenv("WHALE_DATA_GATEWAY_URL", "").rstrip("/")
     whale_data_gateway_token: str = os.getenv("WHALE_DATA_GATEWAY_TOKEN", "")
 
-    def missing_for_full_analysis(self) -> list[str]:
-        missing: list[str] = []
-        if not self.supabase_url:
-            missing.append("SUPABASE_URL")
-        if not self.supabase_service_role_key:
-            missing.append("SUPABASE_SERVICE_ROLE_KEY")
-        if not self.market_data_gateway_url:
-            missing.append("MARKET_DATA_GATEWAY_URL")
-        if not self.market_data_gateway_token:
-            missing.append("MARKET_DATA_GATEWAY_TOKEN")
-        if not self.whale_data_gateway_url:
-            missing.append("WHALE_DATA_GATEWAY_URL")
-        if not self.whale_data_gateway_token:
-            missing.append("WHALE_DATA_GATEWAY_TOKEN")
-        return missing
+    def missing_for_task(self, task_type: str) -> list[str]:
+        required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
+        if task_type in {"full_analysis", "data_refresh"}:
+            required += ["MARKET_DATA_GATEWAY_URL", "MARKET_DATA_GATEWAY_TOKEN"]
+        if task_type in {"full_analysis", "whale_scan"}:
+            required += ["WHALE_DATA_GATEWAY_URL", "WHALE_DATA_GATEWAY_TOKEN"]
+        values = {
+            "SUPABASE_URL": self.supabase_url,
+            "SUPABASE_SERVICE_ROLE_KEY": self.supabase_service_role_key,
+            "MARKET_DATA_GATEWAY_URL": self.market_data_gateway_url,
+            "MARKET_DATA_GATEWAY_TOKEN": self.market_data_gateway_token,
+            "WHALE_DATA_GATEWAY_URL": self.whale_data_gateway_url,
+            "WHALE_DATA_GATEWAY_TOKEN": self.whale_data_gateway_token,
+        }
+        return [name for name in required if not values[name]]
