@@ -134,9 +134,13 @@ class WhaleDataGateway:
         })
         if not isinstance(data, dict) or not isinstance(data.get("positions"), list):
             raise ValueError("whale gateway response must contain a positions array")
-        data["positions"] = [
-            p for p in data["positions"]
-            if float(p.get("notional_usd", 0)) > 500000
-            and p.get("position_side") in {"LONG", "SHORT"}
-        ]
+        normalized = []
+        for original in data["positions"]:
+            p = dict(original)
+            p.setdefault("source", "traderspy")
+            p.setdefault("position_size", p.get("size"))
+            p.setdefault("account_label", p.get("account_name"))
+            if float(p.get("notional_usd", 0)) > 500000 and p.get("position_side") in {"LONG", "SHORT"}:
+                normalized.append(p)
+        data["positions"] = normalized
         return data
