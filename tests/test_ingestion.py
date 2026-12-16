@@ -76,6 +76,10 @@ class IngestionNormalizationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "open-interest"):
             normalize_market_payload(payload)
 
+    def test_whale_payload_requires_as_of_timestamp(self):
+        with self.assertRaisesRegex(ValueError, "whale.as_of"):
+            normalize_whale_payload({"positions": []})
+
     def test_invalid_candle_ohlc_rejected(self):
         payload = {
             "as_of": "2026-01-01T00:15:00Z",
