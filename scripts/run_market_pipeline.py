@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
-"""Server-triggered entry point for the SOL market analysis pipeline.
-
-The dispatcher is fail-closed: it never marks a run successful unless the
-external data gateways and protected Supabase credentials are configured.
-"""
+"""Server-triggered entry point for the SOL market data ingestion pipeline."""
 from __future__ import annotations
-
 import argparse
 import json
 import re
@@ -17,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from sol_market.config import Settings  # noqa: E402
+from sol_market.ingestion import run_ingestion  # noqa: E402
 
 TASK_TYPES = {"full_analysis", "data_refresh", "whale_scan", "report_only"}
 SLOT_RE = re.compile(r"^[A-Za-z0-9._:+-]{6,80}$")
@@ -37,13 +33,15 @@ def main() -> int:
         return 2
     if args.requested_at:
         try:
-            datetime.fromisoformat(args.requested_at.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(args.requested_at.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError("timezone required")
         except ValueError:
-            print("ERROR: requested_at must be an ISO-8601 timestamp.", file=sys.stderr)
+            print("ERROR: requested_at must be an ISO-8601 timestamp with timezone.", file=sys.stderr)
             return 2
 
     event = {
-        "status": "preflight_started",
+        "status": "ingestion_started",
         "task_type": args.task_type,
         "task_slot": args.task_slot,
         "requested_at": args.requested_at or None,
@@ -56,24 +54,19 @@ def main() -> int:
     settings = Settings()
     missing = settings.missing_for_task(args.task_type)
     if missing:
-        print(
-            "BLOCKED: required GitHub Actions secrets are not configured: "
-            + ", ".join(missing),
-            file=sys.stderr,
-        )
-        print(
-            "See src/sol_market/providers/contracts.md for the required "
-            "gateway API contract. No market data or trade signal was fabricated.",
-            file=sys.stderr,
-        )
+        print("BLOCKED: required GitHub Actions secrets are not configured: " + ", ".join(missing), file=sys.stderr)
         return 4
+    if args.task_type == "report_only":
+        print("BLOCKED: report generation is not part of the data-ingestion stage.", file=sys.stderr)
+        return 5
 
-    print(
-        "BLOCKED: credentials are present, but provider and persistence adapters "
-        "must pass integration checks before this task can be marked successful.",
-        file=sys.stderr,
-    )
-    return 5
+    try:
+        result = run_ingestion(settings, args.task_type, args.task_slot)
+    except Exception as exc:
+        print(f"INGESTION_FAILED: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 6
+    print(json.dumps({"status": "ingestion_completed", **result}, ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
