@@ -185,6 +185,7 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
 def normalize_whale_payload(payload: dict, symbol: str = "SOLUSDT") -> list[dict]:
     if not isinstance(payload, dict) or not isinstance(payload.get("positions"), list):
         raise ValueError("whale payload must contain a positions array")
+    as_of = _timestamp(payload.get("as_of"), "whale.as_of")
     rows = []
     for item in payload["positions"]:
         notional = _number(item.get("notional_usd"), "whale.notional_usd", optional=False)
@@ -203,7 +204,7 @@ def normalize_whale_payload(payload: dict, symbol: str = "SOLUSDT") -> list[dict
             "mark_price": _number(item.get("mark_price"), "whale.mark_price"),
             "notional_usd": notional, "leverage": _number(item.get("leverage"), "whale.leverage"),
             "unrealized_pnl": _number(item.get("unrealized_pnl"), "whale.unrealized_pnl"),
-            "captured_at": _timestamp(item.get("captured_at", payload.get("as_of")), "whale.captured_at"),
+            "captured_at": _timestamp(item.get("captured_at", as_of), "whale.captured_at"),
             "metadata": item.get("metadata") or {},
         })
     return rows
