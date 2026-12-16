@@ -95,7 +95,14 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
     if not normalized["market_candles"]:
         raise ValueError("market gateway returned no candle records")
 
-    for item in payload.get("open_interest", []) or []:
+    open_interest = payload.get("open_interest", []) or []
+    taker_flow = payload.get("taker_flow", []) or []
+    if not open_interest:
+        raise ValueError("market gateway returned no open-interest records")
+    if not taker_flow:
+        raise ValueError("market gateway returned no taker-flow records")
+
+    for item in open_interest:
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
             raise ValueError(f"unsupported open-interest interval: {interval}")
@@ -108,7 +115,7 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "metadata": item.get("metadata") or {},
         })
 
-    for item in payload.get("taker_flow", []) or []:
+    for item in taker_flow:
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
             raise ValueError(f"unsupported taker-flow interval: {interval}")
@@ -131,7 +138,7 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
         normalized["market_structure_snapshots"].append({
             "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
             "symbol": item.get("symbol", symbol), "structure_type": item.get("structure_type", "account_ratio"),
-            "trader_group": item.get("trader_group", "all"), "long_ratio": _number(item.get("long_ratio"), "long_ratio"),
+            "trader_group": {"all": "all_accounts"}.get(item.get("trader_group", "all_accounts"), item.get("trader_group", "all_accounts")), "long_ratio": _number(item.get("long_ratio"), "long_ratio"),
             "short_ratio": _number(item.get("short_ratio"), "short_ratio"),
             "long_short_ratio": _number(item.get("long_short_ratio"), "long_short_ratio"),
             "interval": interval, "captured_at": _timestamp(item.get("captured_at", as_of), "market_structure.captured_at"),
@@ -270,7 +277,7 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             key = (row["source"], row["exchange"], row["account_key"])
             if key not in seen:
                 seen.add(key)
-                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label")})
+                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label") } | {"last_seen_at": datetime.now(timezone.utc).isoformat(), "is_tracked": True})
         account_rows = []
         for batch in _chunks(accounts):
             account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
