@@ -16,103 +16,70 @@ def _iso_ms(value) -> str:
 
 
 class MarketDataGateway:
-    """Adapt the deployed single-interval Binance Worker to the ingestion contract."""
+    """Adapter for the aggregated Binance USD-M Futures snapshot Worker."""
 
     def __init__(self, base_url: str, token: str):
         if not base_url.startswith("https://"):
             raise ValueError("market data gateway must use HTTPS")
         parsed = urlparse(base_url)
         path = parsed.path.rstrip("/")
-        if path.endswith(MARKET_PATH):
+        old_path = "/v1/sol/market"
+        new_path = "/v1/sol/perpetual/snapshot"
+        if path.endswith(new_path):
             self.endpoint = base_url.rstrip("/")
+        elif path.endswith(old_path):
+            self.endpoint = base_url.rstrip("/")[:-len(old_path)] + new_path
         else:
-            self.endpoint = base_url.rstrip("/") + MARKET_PATH
+            self.endpoint = base_url.rstrip("/") + new_path
         self.http = JsonHttpClient(token=token, min_interval_seconds=1.0, retries=4)
 
     def snapshot(self, symbol: str = "SOLUSDT") -> dict:
         if symbol != "SOLUSDT":
             raise ValueError("deployed market gateway currently supports SOLUSDT only")
-
-        raw_by_tf = {}
-        as_of = None
-        market = None
-        for timeframe in CANDLE_TIMEFRAMES:
-            payload = self.http.get(self.endpoint, {"interval": timeframe})
-            if not isinstance(payload, dict) or payload.get("ok") is not True:
-                reason = payload.get("message") or payload.get("error") if isinstance(payload, dict) else "invalid JSON response"
-                raise ValueError(f"market gateway {timeframe} response is unhealthy: {reason}")
-            if payload.get("symbol") != symbol or not isinstance(payload.get("candles"), list):
-                raise ValueError(f"market gateway returned invalid {timeframe} payload")
-            as_of = payload.get("fetched_at") or as_of
-            market = payload.get("market") or market
-            raw_by_tf[timeframe] = payload["candles"]
-
-        as_of_dt = datetime.fromisoformat(as_of.replace("Z", "+00:00"))
+        data = self.http.get(self.endpoint, {
+            "symbol": symbol,
+            "timeframes": ",".join(CANDLE_TIMEFRAMES),
+        })
+        if not isinstance(data, dict) or data.get("ok") is not True:
+            reason = (data.get("message") or data.get("error")) if isinstance(data, dict) else "invalid JSON response"
+            raise ValueError(f"market gateway returned an unhealthy response: {reason}")
+        if data.get("symbol") != symbol:
+            raise ValueError("market gateway returned an unexpected symbol")
+        as_of = data.get("as_of")
+        if not isinstance(as_of, str) or not as_of:
+            raise ValueError("market gateway response is missing as_of")
+        raw_candles = data.get("candles")
+        if not isinstance(raw_candles, dict):
+            raise ValueError("market gateway response is missing candles")
         candles = {}
-        for timeframe, items in raw_by_tf.items():
-            rows = []
-            for item in items:
-                close_dt = datetime.fromtimestamp(int(item["close_time"]) / 1000, tz=timezone.utc)
-                if close_dt > as_of_dt:
-                    continue
-                rows.append({
-                    "source": "binance", "exchange": "binance", "symbol": symbol,
-                    "open_time": _iso_ms(item["open_time"]), "close_time": close_dt.isoformat(),
-                    "open": item["open"], "high": item["high"], "low": item["low"], "close": item["close"],
-                    "volume": item.get("volume"), "quote_volume": item.get("quote_volume"),
-                    "trade_count": item.get("trades"),
-                })
-            if not rows:
-                raise ValueError(f"market gateway returned no closed {timeframe} candles")
-            candles[timeframe] = rows
-
-        if not isinstance(market, dict):
-            raise ValueError("market gateway response is missing market metrics")
-        oi_contracts = float(market["open_interest_contracts"])
-        mark_price = float(market["mark_price"])
-        open_interest = [{
-            "source": "binance", "exchange": "binance", "symbol": symbol,
-            "interval": "5m", "captured_at": as_of,
-            "oi_contracts": oi_contracts, "oi_usd": oi_contracts * mark_price,
-            "metadata": {"observation": "current_snapshot", "mark_price": mark_price},
-        }]
-
-        base_bars = raw_by_tf["5m"]
-        closed_5m = [
-            x for x in base_bars
-            if datetime.fromtimestamp(int(x["close_time"]) / 1000, tz=timezone.utc) <= as_of_dt
-        ]
-        taker_flow = []
-        for window, count in FLOW_WINDOWS.items():
-            sample = closed_5m[-count:]
-            if len(sample) < count:
-                continue
-            buy = sum(float(x.get("taker_buy_base_volume") or 0) for x in sample)
-            total = sum(float(x.get("volume") or 0) for x in sample)
-            sell = max(0.0, total - buy)
-            taker_flow.append({
+        for timeframe in CANDLE_TIMEFRAMES:
+            items = raw_candles.get(timeframe)
+            if not isinstance(items, list) or not items:
+                raise ValueError(f"market gateway returned no {timeframe} candles")
+            candles[timeframe] = [{
                 "source": "binance", "exchange": "binance", "symbol": symbol,
-                "interval": window, "captured_at": as_of,
-                "taker_buy_volume": buy, "taker_sell_volume": sell,
-                "volume_delta": buy - sell, "cvd_value": buy - sell,
-                "metadata": {"method": "sum_of_5m_kline_taker_buy_base_volume", "bars": len(sample)},
-            })
-
-        funding = [{
-            "source": "binance", "exchange": "binance", "symbol": symbol,
-            "funding_rate": float(market["funding_rate"]),
-            "next_funding_time": _iso_ms(market["next_funding_time"]) if market.get("next_funding_time") else None,
-            "captured_at": as_of, "metadata": {"mark_price": mark_price},
-        }]
+                "open_time": item["open_time"], "close_time": item["close_time"],
+                "open": item["open"], "high": item["high"], "low": item["low"], "close": item["close"],
+                "volume": item.get("volume"), "quote_volume": item.get("quote_volume"),
+                "trade_count": item.get("trades", item.get("trade_count")),
+            } for item in items]
+        open_interest = data.get("open_interest")
+        taker_flow = data.get("taker_flow")
+        if not isinstance(open_interest, list) or not open_interest:
+            raise ValueError("market gateway returned no open-interest records")
+        if not isinstance(taker_flow, list) or not taker_flow:
+            raise ValueError("market gateway returned no taker-flow records")
+        if not isinstance(data.get("source_status"), dict):
+            raise ValueError("market gateway response is missing source_status")
         return {
             "as_of": as_of,
             "candles": candles,
             "open_interest": open_interest,
             "taker_flow": taker_flow,
-            "market_structure": [],
-            "funding": funding,
-            "liquidations": [],
-            "source_status": {"binance": {"status": "ok", "updated_at": as_of}},
+            "market_structure": data.get("market_structure") or [],
+            "funding": data.get("funding") or [],
+            "liquidations": data.get("liquidations") or [],
+            "source_status": data["source_status"],
         }
 
 
