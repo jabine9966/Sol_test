@@ -8,6 +8,7 @@ import urllib.request
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 
+
 class JsonHttpClient:
     def __init__(self, token: str = "", min_interval_seconds: float = 1.0, timeout: int = 20, retries: int = 4):
         self.token = token
@@ -24,8 +25,11 @@ class JsonHttpClient:
     def post(self, url: str, payload: dict | list, extra_headers: dict | None = None):
         return self._request("POST", url, payload, extra_headers)
 
+    def patch(self, url: str, payload: dict, extra_headers: dict | None = None):
+        return self._request("PATCH", url, payload, extra_headers)
+
     def _request(self, method: str, url: str, payload, extra_headers: dict | None = None):
-        headers = {"Accept": "application/json", "User-Agent": "sol-market-monitor/0.1"}
+        headers = {"Accept": "application/json", "User-Agent": "sol-market-monitor/0.2"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         if extra_headers:
@@ -46,8 +50,7 @@ class JsonHttpClient:
             except urllib.error.HTTPError as exc:
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
                     raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlsplit(url).netloc}") from None
-                retry_after = exc.headers.get("Retry-After")
-                delay = self._retry_delay(retry_after, attempt)
+                delay = self._retry_delay(exc.headers.get("Retry-After"), attempt)
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 if attempt >= self.retries:
                     raise RuntimeError(f"HTTP request failed: {type(exc).__name__}") from None
