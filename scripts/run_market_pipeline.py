@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Server-triggered entry point for the SOL market analysis pipeline.
 
-This is deliberately a fail-closed dispatcher. It validates server requests and
-will not report a successful analysis until the real data/analysis modules are
-connected.
+The dispatcher is fail-closed: it never marks a run successful unless the
+external data gateways and protected Supabase credentials are configured.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -13,7 +11,12 @@ import json
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from sol_market.config import Settings  # noqa: E402
 
 TASK_TYPES = {"full_analysis", "data_refresh", "whale_scan", "report_only"}
 SLOT_RE = re.compile(r"^[A-Za-z0-9._:+-]{6,80}$")
@@ -29,11 +32,9 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-
     if not SLOT_RE.fullmatch(args.task_slot):
         print("ERROR: invalid task_slot; use a stable unique slot identifier.", file=sys.stderr)
         return 2
-
     if args.requested_at:
         try:
             datetime.fromisoformat(args.requested_at.replace("Z", "+00:00"))
@@ -42,7 +43,7 @@ def main() -> int:
             return 2
 
     event = {
-        "status": "accepted_for_dispatch",
+        "status": "preflight_started",
         "task_type": args.task_type,
         "task_slot": args.task_slot,
         "requested_at": args.requested_at or None,
@@ -52,15 +53,27 @@ def main() -> int:
     }
     print(json.dumps(event, ensure_ascii=False, indent=2))
 
-    # The repository does not yet contain the market-data, analysis, signal,
-    # or report modules. Do not mark the pipeline successful or fabricate
-    # market data/signals. Wire concrete modules here in the next stage.
+    settings = Settings()
+    missing = settings.missing_for_full_analysis()
+    if missing:
+        print(
+            "BLOCKED: required GitHub Actions secrets are not configured: "
+            + ", ".join(missing),
+            file=sys.stderr,
+        )
+        print(
+            "See src/sol_market/providers/contracts.md for the required "
+            "gateway API contract. No market data or trade signal was fabricated.",
+            file=sys.stderr,
+        )
+        return 4
+
     print(
-        "BLOCKED: market data collection, analysis, signal generation, and "
-        "report modules are not yet present in this repository.",
+        "BLOCKED: credentials are present, but provider and persistence adapters "
+        "must pass integration checks before this task can be marked successful.",
         file=sys.stderr,
     )
-    return 3
+    return 5
 
 
 if __name__ == "__main__":
