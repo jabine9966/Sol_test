@@ -48,8 +48,18 @@ class JsonHttpClient:
                     raw = response.read()
                     return json.loads(raw.decode("utf-8")) if raw else None
             except urllib.error.HTTPError as exc:
+                raw_error = exc.read(1200)
+                detail = ""
+                if raw_error:
+                    try:
+                        parsed_error = json.loads(raw_error.decode("utf-8", errors="replace"))
+                        if isinstance(parsed_error, dict):
+                            detail = str(parsed_error.get("message") or parsed_error.get("error") or "")
+                    except Exception:
+                        detail = raw_error.decode("utf-8", errors="replace").strip()
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
-                    raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlsplit(url).netloc}") from None
+                    suffix = f": {detail[:600]}" if detail else ""
+                    raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlsplit(url).netloc}{suffix}") from None
                 delay = self._retry_delay(exc.headers.get("Retry-After"), attempt)
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 if attempt >= self.retries:
