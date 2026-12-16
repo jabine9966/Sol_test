@@ -45,6 +45,37 @@ class IngestionNormalizationTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["position_side"], "SHORT")
 
+    def test_market_structure_group_uses_database_enum(self):
+        payload = {
+            "as_of": "2026-01-01T00:15:00Z",
+            "candles": {"15m": [{
+                "open_time": "2026-01-01T00:00:00Z", "close_time": "2026-01-01T00:15:00Z",
+                "open": 100, "high": 102, "low": 99, "close": 101
+            }]},
+            "open_interest": [{"interval": "15m", "oi_usd": 100}],
+            "taker_flow": [{"interval": "15m", "taker_buy_volume": 10}],
+            "market_structure": [{
+                "interval": "15m", "structure_type": "account_ratio", "trader_group": "all",
+                "captured_at": "2026-01-01T00:15:00Z"
+            }],
+            "source_status": {"binance": {"status": "ok"}}
+        }
+        result = normalize_market_payload(payload)
+        self.assertEqual(result["market_structure_snapshots"][0]["trader_group"], "all_accounts")
+
+    def test_empty_core_derivatives_blocks_market_ingestion(self):
+        payload = {
+            "as_of": "2026-01-01T00:15:00Z",
+            "candles": {"15m": [{
+                "open_time": "2026-01-01T00:00:00Z", "close_time": "2026-01-01T00:15:00Z",
+                "open": 100, "high": 102, "low": 99, "close": 101
+            }]},
+            "open_interest": [], "taker_flow": [],
+            "source_status": {"binance": {"status": "ok"}}
+        }
+        with self.assertRaisesRegex(ValueError, "open-interest"):
+            normalize_market_payload(payload)
+
     def test_invalid_candle_ohlc_rejected(self):
         payload = {
             "as_of": "2026-01-01T00:15:00Z",
