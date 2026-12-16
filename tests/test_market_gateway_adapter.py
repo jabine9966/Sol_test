@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from sol_market.providers.gateway import MarketDataGateway
+from sol_market.providers.gateway import MarketDataGateway, WhaleDataGateway
+from sol_market.ingestion import normalize_market_payload
 
 
 class FakeHttp:
@@ -48,6 +49,18 @@ class MarketGatewayAdapterTests(unittest.TestCase):
                          {"5m", "15m", "30m", "1h", "2h", "4h", "8h"})
         self.assertEqual(payload["funding"][0]["funding_rate"], 0.0001)
         self.assertEqual(payload["source_status"]["binance"]["status"], "ok")
+        normalized = normalize_market_payload(payload)
+        self.assertEqual(len(normalized["market_candles"]), 600)
+        self.assertEqual(len(normalized["oi_snapshots"]), 1)
+        self.assertEqual(len(normalized["taker_flow_snapshots"]), 7)
+
+    def test_whale_gateway_accepts_root_or_full_endpoint(self):
+        root = WhaleDataGateway("https://example.workers.dev", "token")
+        full = WhaleDataGateway(
+            "https://example.workers.dev/v1/sol/perpetual/whales", "token"
+        )
+        self.assertTrue(root.endpoint.endswith("/v1/sol/perpetual/whales"))
+        self.assertEqual(root.endpoint, full.endpoint)
 
     @patch("sol_market.providers.gateway.JsonHttpClient", FakeHttp)
     def test_accepts_gateway_root_url(self):
