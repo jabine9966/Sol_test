@@ -22,7 +22,7 @@ class FakeHttp:
             })
         return {
             "ok": True, "symbol": "SOLUSDT", "interval": params["interval"],
-            "fetched_at": "2027-01-15T00:00:00+00:00",
+            "fetched_at": "2027-01-16T00:00:00+00:00",
             "market": {
                 "open_interest_contracts": 12345,
                 "mark_price": 100,
