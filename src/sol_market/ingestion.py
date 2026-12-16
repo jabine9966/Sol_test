@@ -88,6 +88,8 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             }
             if row["high"] < max(row["open"], row["close"], row["low"]) or row["low"] > min(row["open"], row["close"], row["high"]):
                 raise ValueError("candle OHLC values are inconsistent")
+            if datetime.fromisoformat(row["close_time"]) < datetime.fromisoformat(row["open_time"]):
+                raise ValueError("candle close_time precedes open_time")
             if datetime.fromisoformat(row["close_time"]) > datetime.fromisoformat(as_of):
                 raise ValueError("candle close_time is later than market as_of")
             normalized["market_candles"].append(row)
@@ -135,10 +137,16 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
             raise ValueError(f"unsupported market-structure interval: {interval}")
+        structure_type = item.get("structure_type", "account_ratio")
+        trader_group = {"all": "all_accounts", "top_traders": "top_trader"}.get(item.get("trader_group", "all_accounts"), item.get("trader_group", "all_accounts"))
+        if structure_type not in {"account_ratio", "position_ratio", "long_short_ratio"}:
+            raise ValueError(f"unsupported market-structure type: {structure_type}")
+        if trader_group not in {"retail", "top_trader", "all_accounts", "unknown"}:
+            raise ValueError(f"unsupported trader group: {trader_group}")
         normalized["market_structure_snapshots"].append({
             "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
-            "symbol": item.get("symbol", symbol), "structure_type": item.get("structure_type", "account_ratio"),
-            "trader_group": {"all": "all_accounts"}.get(item.get("trader_group", "all_accounts"), item.get("trader_group", "all_accounts")), "long_ratio": _number(item.get("long_ratio"), "long_ratio"),
+            "symbol": item.get("symbol", symbol), "structure_type": structure_type,
+            "trader_group": trader_group, "long_ratio": _number(item.get("long_ratio"), "long_ratio"),
             "short_ratio": _number(item.get("short_ratio"), "short_ratio"),
             "long_short_ratio": _number(item.get("long_short_ratio"), "long_short_ratio"),
             "interval": interval, "captured_at": _timestamp(item.get("captured_at", as_of), "market_structure.captured_at"),
@@ -150,7 +158,7 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
             "symbol": item.get("symbol", symbol), "funding_rate": _number(item.get("funding_rate"), "funding_rate"),
             "next_funding_time": _timestamp(item["next_funding_time"], "next_funding_time") if item.get("next_funding_time") else None,
-            "interval": item.get("interval", "funding_event"),
+            "interval": item.get("interval") or "funding_event",
             "captured_at": _timestamp(item.get("captured_at", as_of), "funding.captured_at"),
             "metadata": item.get("metadata") or {},
         })
