@@ -1,0 +1,306 @@
+"""Normalize provider payloads and persist auditable SOL market snapshots."""
+from __future__ import annotations
+
+import math
+from datetime import datetime, timezone
+from typing import Any
+
+from sol_market.providers.gateway import MarketDataGateway, WhaleDataGateway
+from sol_market.supabase import SupabaseRest
+
+TIMEFRAMES = {"5m", "15m", "30m", "1h", "2h", "4h"}
+WINDOWS = {"5m", "15m", "30m", "1h", "2h", "4h", "8h"}
+ALLOWED_EXCHANGES = {"binance", "hyperliquid", "bybit", "okx"}
+
+
+def _timestamp(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{field} must be an ISO-8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"{field} must be an ISO-8601 timestamp") from None
+    if parsed.tzinfo is None:
+        raise ValueError(f"{field} must include a timezone")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def _number(value: Any, field: str, *, optional: bool = True):
+    if value is None and optional:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be numeric") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{field} must be finite")
+    return number
+
+
+def _source_status_ok(payload: dict):
+    status = payload.get("source_status")
+    if not isinstance(status, dict):
+        raise ValueError("source_status must be an object")
+    for source, state in status.items():
+        if isinstance(state, dict):
+            value = str(state.get("status", "unknown")).lower()
+            if value in {"error", "failed", "stale", "blocked", "unavailable"}:
+                raise ValueError(f"data source {source} is not healthy: {value}")
+        elif isinstance(state, str) and state.lower() in {"error", "failed", "stale", "blocked", "unavailable"}:
+            raise ValueError(f"data source {source} is not healthy: {state}")
+
+
+def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str, list[dict]]:
+    if not isinstance(payload, dict):
+        raise ValueError("market payload must be an object")
+    as_of = _timestamp(payload.get("as_of"), "as_of")
+    _source_status_ok(payload)
+    normalized: dict[str, list[dict]] = {
+        "market_candles": [],
+        "oi_snapshots": [],
+        "taker_flow_snapshots": [],
+        "market_structure_snapshots": [],
+        "funding_rate_snapshots": [],
+        "liquidation_snapshots": [],
+    }
+
+    candles = payload.get("candles")
+    if not isinstance(candles, dict) or not candles:
+        raise ValueError("candles must contain timeframe arrays")
+    for timeframe, items in candles.items():
+        if timeframe not in TIMEFRAMES or not isinstance(items, list):
+            raise ValueError(f"unsupported candle timeframe or invalid array: {timeframe}")
+        for item in items:
+            row = {
+                "source": item.get("source", "binance"),
+                "exchange": item.get("exchange", "binance"),
+                "symbol": item.get("symbol", symbol),
+                "timeframe": timeframe,
+                "open_time": _timestamp(item.get("open_time"), "candle.open_time"),
+                "close_time": _timestamp(item.get("close_time"), "candle.close_time"),
+                "open": _number(item.get("open"), "candle.open", optional=False),
+                "high": _number(item.get("high"), "candle.high", optional=False),
+                "low": _number(item.get("low"), "candle.low", optional=False),
+                "close": _number(item.get("close"), "candle.close", optional=False),
+                "volume": _number(item.get("volume"), "candle.volume"),
+                "quote_volume": _number(item.get("quote_volume"), "candle.quote_volume"),
+                "trade_count": item.get("trade_count"),
+            }
+            if row["high"] < max(row["open"], row["close"], row["low"]) or row["low"] > min(row["open"], row["close"], row["high"]):
+                raise ValueError("candle OHLC values are inconsistent")
+            if datetime.fromisoformat(row["close_time"]) > datetime.fromisoformat(as_of):
+                raise ValueError("candle close_time is later than market as_of")
+            normalized["market_candles"].append(row)
+
+    if not normalized["market_candles"]:
+        raise ValueError("market gateway returned no candle records")
+
+    for item in payload.get("open_interest", []) or []:
+        interval = item.get("interval", item.get("window"))
+        if interval not in WINDOWS:
+            raise ValueError(f"unsupported open-interest interval: {interval}")
+        normalized["oi_snapshots"].append({
+            "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+            "symbol": item.get("symbol", symbol), "oi_contracts": _number(item.get("oi_contracts"), "oi_contracts"),
+            "oi_usd": _number(item.get("oi_usd"), "oi_usd"), "oi_change": _number(item.get("oi_change"), "oi_change"),
+            "oi_change_pct": _number(item.get("oi_change_pct"), "oi_change_pct"), "interval": interval,
+            "captured_at": _timestamp(item.get("captured_at", as_of), "oi.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+
+    for item in payload.get("taker_flow", []) or []:
+        interval = item.get("interval", item.get("window"))
+        if interval not in WINDOWS:
+            raise ValueError(f"unsupported taker-flow interval: {interval}")
+        normalized["taker_flow_snapshots"].append({
+            "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+            "symbol": item.get("symbol", symbol), "interval": interval,
+            "taker_buy_volume": _number(item.get("taker_buy_volume"), "taker_buy_volume"),
+            "taker_sell_volume": _number(item.get("taker_sell_volume"), "taker_sell_volume"),
+            "volume_delta": _number(item.get("volume_delta"), "volume_delta"),
+            "cvd_value": _number(item.get("cvd_value"), "cvd_value"),
+            "cvd_baseline": _timestamp(item["cvd_baseline"], "cvd_baseline") if item.get("cvd_baseline") else None,
+            "captured_at": _timestamp(item.get("captured_at", as_of), "taker_flow.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+
+    for item in payload.get("market_structure", []) or []:
+        interval = item.get("interval", item.get("window"))
+        if interval not in WINDOWS:
+            raise ValueError(f"unsupported market-structure interval: {interval}")
+        normalized["market_structure_snapshots"].append({
+            "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+            "symbol": item.get("symbol", symbol), "structure_type": item.get("structure_type", "account_ratio"),
+            "trader_group": item.get("trader_group", "all"), "long_ratio": _number(item.get("long_ratio"), "long_ratio"),
+            "short_ratio": _number(item.get("short_ratio"), "short_ratio"),
+            "long_short_ratio": _number(item.get("long_short_ratio"), "long_short_ratio"),
+            "interval": interval, "captured_at": _timestamp(item.get("captured_at", as_of), "market_structure.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+
+    for item in payload.get("funding", []) or []:
+        normalized["funding_rate_snapshots"].append({
+            "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+            "symbol": item.get("symbol", symbol), "funding_rate": _number(item.get("funding_rate"), "funding_rate"),
+            "next_funding_time": _timestamp(item["next_funding_time"], "next_funding_time") if item.get("next_funding_time") else None,
+            "interval": item.get("interval", "funding_event"),
+            "captured_at": _timestamp(item.get("captured_at", as_of), "funding.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+
+    for item in payload.get("liquidations", []) or []:
+        interval = item.get("interval", item.get("window"))
+        if interval not in WINDOWS:
+            raise ValueError(f"unsupported liquidation interval: {interval}")
+        long_usd = _number(item.get("long_liquidation_usd"), "long_liquidation_usd")
+        short_usd = _number(item.get("short_liquidation_usd"), "short_liquidation_usd")
+        total = _number(item.get("total_liquidation_usd"), "total_liquidation_usd")
+        if total is None and (long_usd is not None or short_usd is not None):
+            total = (long_usd or 0) + (short_usd or 0)
+        normalized["liquidation_snapshots"].append({
+            "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+            "symbol": item.get("symbol", symbol), "long_liquidation_usd": long_usd,
+            "short_liquidation_usd": short_usd, "total_liquidation_usd": total,
+            "interval": interval, "captured_at": _timestamp(item.get("captured_at", as_of), "liquidation.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+    return normalized
+
+
+def normalize_whale_payload(payload: dict, symbol: str = "SOLUSDT") -> list[dict]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("positions"), list):
+        raise ValueError("whale payload must contain a positions array")
+    rows = []
+    for item in payload["positions"]:
+        notional = _number(item.get("notional_usd"), "whale.notional_usd", optional=False)
+        side = str(item.get("position_side", "")).upper()
+        exchange = str(item.get("exchange", "")).lower()
+        if notional <= 500000 or side not in {"LONG", "SHORT"} or exchange not in ALLOWED_EXCHANGES:
+            continue
+        account_key = item.get("account_key")
+        if not isinstance(account_key, str) or not account_key.strip():
+            raise ValueError("qualifying whale position is missing account_key")
+        rows.append({
+            "source": item.get("source", "traderspy"), "exchange": exchange,
+            "account_key": account_key.strip(), "account_label": item.get("account_label"),
+            "symbol": item.get("symbol", symbol), "position_side": side,
+            "position_size": _number(item.get("position_size"), "whale.position_size"),
+            "mark_price": _number(item.get("mark_price"), "whale.mark_price"),
+            "notional_usd": notional, "leverage": _number(item.get("leverage"), "whale.leverage"),
+            "unrealized_pnl": _number(item.get("unrealized_pnl"), "whale.unrealized_pnl"),
+            "captured_at": _timestamp(item.get("captured_at", payload.get("as_of")), "whale.captured_at"),
+            "metadata": item.get("metadata") or {},
+        })
+    return rows
+
+
+CONFLICTS = {
+    "market_candles": "source,exchange,symbol,timeframe,open_time",
+    "oi_snapshots": "source,exchange,symbol,interval,captured_at",
+    "taker_flow_snapshots": "source,exchange,symbol,interval,captured_at",
+    "market_structure_snapshots": "source,exchange,symbol,structure_type,trader_group,interval,captured_at",
+    "funding_rate_snapshots": "source,exchange,symbol,captured_at",
+    "liquidation_snapshots": "source,exchange,symbol,interval,captured_at",
+    "whale_accounts": "source,exchange,account_key",
+    "whale_position_snapshots": "whale_account_id,symbol,position_side,captured_at",
+}
+
+
+def _chunks(rows: list[dict], size: int = 300):
+    for start in range(0, len(rows), size):
+        yield rows[start:start + size]
+
+
+def _persist_rows(db: SupabaseRest, table: str, rows: list[dict], run_id: int) -> int:
+    prepared = []
+    for row in rows:
+        item = dict(row)
+        item["ingestion_run_id"] = run_id
+        prepared.append(item)
+    saved = 0
+    for batch in _chunks(prepared):
+        saved += len(db.insert(table, batch, on_conflict=CONFLICTS[table]))
+    return saved
+
+
+def _start_run(db: SupabaseRest, source: str, module: str, task_slot: str) -> int:
+    result = db.insert("data_ingestion_runs", [{
+        "source": source, "module": module, "status": "running",
+        "metadata": {"task_slot": task_slot},
+    }])
+    if not result or "id" not in result[0]:
+        raise RuntimeError("Supabase did not return data_ingestion_runs.id")
+    return int(result[0]["id"])
+
+
+def _finish_run(db: SupabaseRest, run_id: int, status: str, received: int, saved: int, error: str | None = None):
+    db.update("data_ingestion_runs", {"id": f"eq.{run_id}"}, {
+        "finished_at": datetime.now(timezone.utc).isoformat(), "status": status,
+        "records_received": received, "records_saved": saved, "error_message": error,
+    })
+
+
+def ingest_market(settings, db: SupabaseRest, task_slot: str) -> dict:
+    run_id = _start_run(db, "market_gateway", "market_snapshot", task_slot)
+    received = saved = 0
+    try:
+        payload = MarketDataGateway(settings.market_data_gateway_url, settings.market_data_gateway_token).snapshot(settings.symbol)
+        normalized = normalize_market_payload(payload, settings.symbol)
+        for table, rows in normalized.items():
+            received += len(rows)
+            saved += _persist_rows(db, table, rows, run_id)
+        _finish_run(db, run_id, "success", received, saved)
+        return {"source": "market_gateway", "records_received": received, "records_saved": saved, "run_id": run_id,
+                "tables": {table: len(rows) for table, rows in normalized.items()}}
+    except Exception as exc:
+        _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
+        raise
+
+
+def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
+    run_id = _start_run(db, "whale_gateway", "whale_positions", task_slot)
+    received = saved = 0
+    try:
+        payload = WhaleDataGateway(settings.whale_data_gateway_url, settings.whale_data_gateway_token).positions()
+        rows = normalize_whale_payload(payload, settings.symbol)
+        received = len(rows)
+        accounts = []
+        seen = set()
+        for row in rows:
+            key = (row["source"], row["exchange"], row["account_key"])
+            if key not in seen:
+                seen.add(key)
+                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label")})
+        account_rows = []
+        for batch in _chunks(accounts):
+            account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
+        account_ids = {(x["source"], x["exchange"], x["account_key"]): int(x["id"]) for x in account_rows}
+        position_rows = []
+        for row in rows:
+            account_id = account_ids.get((row["source"], row["exchange"], row["account_key"]))
+            if account_id is None:
+                raise RuntimeError("Supabase did not return a whale account id")
+            position_rows.append({
+                "ingestion_run_id": run_id, "whale_account_id": account_id, "exchange": row["exchange"],
+                "symbol": row["symbol"], "position_side": row["position_side"], "position_size": row["position_size"],
+                "mark_price": row["mark_price"], "notional_usd": row["notional_usd"], "leverage": row["leverage"],
+                "unrealized_pnl": row["unrealized_pnl"], "captured_at": row["captured_at"], "metadata": row["metadata"],
+            })
+        for batch in _chunks(position_rows):
+            saved += len(db.insert("whale_position_snapshots", batch, on_conflict=CONFLICTS["whale_position_snapshots"]))
+        _finish_run(db, run_id, "success", received, saved)
+        return {"source": "whale_gateway", "records_received": received, "records_saved": saved,
+                "accounts_upserted": len(account_rows), "run_id": run_id}
+    except Exception as exc:
+        _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
+        raise
+
+
+def run_ingestion(settings, task_type: str, task_slot: str) -> dict:
+    db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
+    results = []
+    if task_type in {"full_analysis", "data_refresh"}:
+        results.append(ingest_market(settings, db, task_slot))
+    if task_type in {"full_analysis", "whale_scan"}:
+        results.append(ingest_whales(settings, db, task_slot))
+    return {"task_slot": task_slot, "ingestions": results}
