@@ -1,0 +1,56 @@
+name: SOL market pipeline (server trigger)
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_type:
+        description: "Pipeline task to execute"
+        required: true
+        type: choice
+        options:
+          - full_analysis
+          - data_refresh
+          - whale_scan
+          - report_only
+        default: full_analysis
+      task_slot:
+        description: "Unique scheduler slot ID, e.g. 20261216T1216+0800"
+        required: true
+        type: string
+      requested_at:
+        description: "Server trigger timestamp in ISO 8601"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sol-market-pipeline-${{ inputs.task_slot }}
+  cancel-in-progress: false
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate trigger and run pipeline
+        env:
+          TASK_TYPE: ${{ inputs.task_type }}
+          TASK_SLOT: ${{ inputs.task_slot }}
+          REQUESTED_AT: ${{ inputs.requested_at }}
+        run: |
+          python scripts/run_market_pipeline.py \
+            --task-type "$TASK_TYPE" \
+            --task-slot "$TASK_SLOT" \
+            --requested-at "$REQUESTED_AT"
