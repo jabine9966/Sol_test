@@ -64,6 +64,12 @@ jobs:
           TASK_TYPE: ${{ inputs.task_type }}
           TASK_SLOT: ${{ inputs.task_slot }}
           REQUESTED_AT: ${{ inputs.requested_at }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MARKET_DATA_GATEWAY_URL: ${{ secrets.MARKET_DATA_GATEWAY_URL }}
+          MARKET_DATA_GATEWAY_TOKEN: ${{ secrets.MARKET_DATA_GATEWAY_TOKEN }}
+          WHALE_DATA_GATEWAY_URL: ${{ secrets.WHALE_DATA_GATEWAY_URL }}
+          WHALE_DATA_GATEWAY_TOKEN: ${{ secrets.WHALE_DATA_GATEWAY_TOKEN }}
         run: |
           python scripts/run_market_pipeline.py \
             --task-type "$TASK_TYPE" \
