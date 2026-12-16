@@ -120,12 +120,14 @@ class WhaleDataGateway:
     def __init__(self, base_url: str, token: str):
         if not base_url.startswith("https://"):
             raise ValueError("whale data gateway must use HTTPS")
-        self.base = base_url.rstrip("/") + "/"
+        from urllib.parse import urlparse
+        path = urlparse(base_url).path.rstrip("/")
+        whale_path = "/v1/sol/perpetual/whales"
+        self.endpoint = base_url.rstrip("/") if path.endswith(whale_path) else base_url.rstrip("/") + whale_path
         self.http = JsonHttpClient(token=token, min_interval_seconds=1.0, retries=4)
 
     def positions(self) -> dict:
-        from urllib.parse import urljoin
-        data = self.http.get(urljoin(self.base, "v1/sol/perpetual/whales"), {
+        data = self.http.get(self.endpoint, {
             "min_notional_usd": "500000",
             "exchanges": "binance,hyperliquid,bybit,okx",
             "windows": "15m,2h,4h,8h",
