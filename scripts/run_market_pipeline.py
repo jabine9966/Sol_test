@@ -3,8 +3,7 @@
 
 This is deliberately a fail-closed dispatcher. It validates server requests and
 will not report a successful analysis until the real data/analysis modules are
-connected. Existing signal-outcome tracking remains in track_signals.py and is
-not invoked or modified here.
+connected.
 """
 
 from __future__ import annotations
@@ -53,10 +52,9 @@ def main() -> int:
     }
     print(json.dumps(event, ensure_ascii=False, indent=2))
 
-    # The repository currently contains only the signal-outcome tracker.
-    # Do not silently mark the broader pipeline successful or generate
-    # fabricated market data/signals. Wire concrete modules here in the next
-    # implementation stage.
+    # The repository does not yet contain the market-data, analysis, signal,
+    # or report modules. Do not mark the pipeline successful or fabricate
+    # market data/signals. Wire concrete modules here in the next stage.
     print(
         "BLOCKED: market data collection, analysis, signal generation, and "
         "report modules are not yet present in this repository.",
