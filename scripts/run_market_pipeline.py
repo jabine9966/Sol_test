@@ -54,7 +54,7 @@ def main() -> int:
     print(json.dumps(event, ensure_ascii=False, indent=2))
 
     settings = Settings()
-    missing = settings.missing_for_full_analysis()
+    missing = settings.missing_for_task(args.task_type)
     if missing:
         print(
             "BLOCKED: required GitHub Actions secrets are not configured: "
