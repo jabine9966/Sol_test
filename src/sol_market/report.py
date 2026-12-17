@@ -230,10 +230,10 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         structure_lines.append(
             f"| {tf} | {_fmt(acct.get('long_ratio') * 100 if acct.get('long_ratio') is not None else None, 2, '%')} | "
             f"{_fmt(acct.get('short_ratio') * 100 if acct.get('short_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(acct.get('long_short_ratio'), 3)} | "
+            f"{_fmt(acct.get('long_short_ratio'), 3)} ({_fmt((acct.get('metadata') or {}).get('long_short_ratio_change'), 3)}) | "
             f"{_fmt(pos.get('long_ratio') * 100 if pos.get('long_ratio') is not None else None, 2, '%')} | "
             f"{_fmt(pos.get('short_ratio') * 100 if pos.get('short_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(pos.get('long_short_ratio'), 3)} |"
+            f"{_fmt(pos.get('long_short_ratio'), 3)} ({_fmt((pos.get('metadata') or {}).get('long_short_ratio_change'), 3)}) |"
         )
 
     oi_lines = []
@@ -401,7 +401,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ### Binance Top Trader账户与持仓多空比
 
-| 周期 | 多头账户占比 | 空头账户占比 | 账户多空比 | 多头持仓占比 | 空头持仓占比 | 持仓多空比 |
+| 周期 | 多头账户占比 | 空头账户占比 | 账户多空比（变化） | 多头持仓占比 | 空头持仓占比 | 持仓多空比（变化） |
 |---|---:|---:|---:|---:|---:|---:|
 {chr(10).join(structure_lines)}
 
