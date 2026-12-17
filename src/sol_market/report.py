@@ -264,12 +264,12 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     signal_lines = []
     for signal in signals:
         signal_lines.append(
-            f"| {signal['timeframe']} | {signal['direction']} | {signal['rsi_threshold']:.0f} | "
+            f"| {signal['timeframe']} | {signal['order_type']} | {signal['direction']} | {signal['rsi_threshold']:.0f} | "
             f"{signal['entry_reference']:.2f} | {signal['take_profit']:.2f} | {signal['stop_loss']:.2f} | "
-            f"{signal['risk_reward_ratio']:.3f} | {signal['entry_expires_at']} |"
+            f"{signal['risk_reward_ratio']:.3f} | {signal['entry_expires_at']} | {signal['triggered_at']} |"
         )
     if not signal_lines:
-        signal_lines = ["| — | 暂无新触发 | — | — | — | — | — | — |"]
+        signal_lines = ["| — | — | 暂无新触发 | — | — | — | — | — | — | — |"]
 
     next_funding = funding.get("next_funding_time")
     next_funding_display = (
@@ -407,9 +407,13 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ## 4. 巨鲸持仓监测
 
-{whale_text}
+筛选标准：单个SOL永续仓位名义价值严格大于500,000 USDT，多空分开统计；覆盖Binance、Hyperliquid、Bybit、OKX。
 
-筛选标准仍为单个SOL永续仓位名义价值严格大于500,000 USDT，多空分开统计；当前报告不会用Top Trader聚合比例替代个体巨鲸地址或成交明细。
+| 交易所 | Wallet地址/账户标识 | 方向 | 名义价值(USD) | 杠杆 | 未实现盈亏(USD) | 周期内仓位变化 | 实际成交明细 |
+|---|---|---|---:|---:|---:|---|---|
+| — | — | — | — | — | — | ${whale_text} | 当前报告未取得逐账户成交记录 |
+
+本次未执行TraderSpy巨鲸扫描时，上表保持缺失状态；不会用Top Trader聚合比例替代个体巨鲸地址或实际成交明细。
 
 ## 5. 关键价格区域
 
@@ -428,8 +432,8 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 规则保持不变：RSI(14)上穿50/70触发独立多头信号；下穿50/30触发独立空头信号。限价参考入场价为触发K线中点；止盈1.2%，止损2.5%；挂单有效1小时，成交后观察止盈止损4小时。
 
-| 周期 | 委托类型 | 方向 | RSI阈值 | 限价入场 | 止盈价 | 止损价 | 盈亏比(R/R) | 挂单有效期 |
-|---|---|---|---:|---:|---:|---:|---:|---|
+| 周期 | 委托类型 | 方向 | RSI阈值 | 限价入场 | 止盈价 | 止损价 | 盈亏比(R/R) | 挂单有效期 | 触发时间 |
+|---|---|---|---:|---:|---:|---:|---:|---|---|
 {chr(10).join(signal_lines)}
 
 { "⚠️ 当前快照已过期或时钟异常，所有新开仓指令均被阻断。" if not fresh else "未触发信号时保持观望，不强制生成交易指令。" }
