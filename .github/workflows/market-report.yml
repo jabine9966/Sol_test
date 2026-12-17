@@ -37,6 +37,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WHALE_DATA_GATEWAY_URL: ${{ secrets.WHALE_DATA_GATEWAY_URL }}
+          WHALE_DATA_GATEWAY_TOKEN: ${{ secrets.WHALE_DATA_GATEWAY_TOKEN }}
         run: |
           python scripts/run_market_pipeline.py \
             --task-type full_analysis \
@@ -46,7 +48,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md reports/sol_market_dashboard.svg
+          git add README.md reports/sol_market_dashboard.svg data/signals.csv
           if git diff --cached --quiet; then
             echo "No report changes to publish."
             exit 0
