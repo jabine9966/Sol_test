@@ -63,7 +63,9 @@ class JsonHttpClient:
                 delay = self._retry_delay(exc.headers.get("Retry-After"), attempt)
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 if attempt >= self.retries:
-                    raise RuntimeError(f"HTTP request failed: {type(exc).__name__}") from None
+                    reason = getattr(exc, "reason", None)
+                    detail = str(reason if reason is not None else exc)[:300]
+                    raise RuntimeError(f"HTTP request failed: {type(exc).__name__}: {detail}") from None
                 delay = min(30.0, 2.0 ** attempt)
             time.sleep(delay)
         raise RuntimeError("HTTP retry budget exhausted")
