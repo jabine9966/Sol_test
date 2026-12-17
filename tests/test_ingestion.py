@@ -39,11 +39,12 @@ class IngestionNormalizationTests(unittest.TestCase):
     def test_whale_threshold_strict_and_sides_separate(self):
         payload = {"as_of": "2026-01-01T00:15:00Z", "positions": [
             {"exchange": "binance", "account_key": "a", "position_side": "LONG", "notional_usd": 500000, "captured_at": "2026-01-01T00:15:00Z"},
-            {"exchange": "binance", "account_key": "b", "position_side": "SHORT", "notional_usd": 500000.01, "captured_at": "2026-01-01T00:15:00Z"}
+            {"exchange": "binance", "account_key": "b", "position_side": "SHORT", "notional_usd": 500000.01, "captured_at": "2026-01-01T00:15:00Z", "last_event": "increase", "opened_at": "2026-01-01T00:00:00Z"}
         ]}
         rows = normalize_whale_payload(payload)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["position_side"], "SHORT")
+        self.assertEqual(rows[0]["metadata"]["last_event"], "increase")
 
     def test_market_structure_group_uses_database_enum(self):
         payload = {
