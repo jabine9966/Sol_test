@@ -91,6 +91,20 @@ class QwenPawSnapshotTests(unittest.TestCase):
             self.assertAlmostEqual(account_row["metadata"]["baseline_short_ratio"], 0.4)
             self.assertAlmostEqual(payload["taker_flow"][0]["volume_delta"], 4.0)
 
+    def test_missing_global_account_ratio_dataset_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            datasets = {name: {"status": "ok"} for name in (
+                "klines", "open_interest", "taker_flow", "top_trader_accounts",
+                "top_trader_positions", "orderbook", "mark_premium_funding"
+            )}
+            self._write(root, "manifest.json", {
+                "schema_version": 1, "status": "completed", "symbol": "SOLUSDT",
+                "collected_at": "2026-12-17T08:00:00+00:00", "datasets": datasets
+            })
+            with self.assertRaisesRegex(ValueError, "manifest is missing datasets: global_account_ratio"):
+                load_bundle(root)
+
     def test_incomplete_manifest_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

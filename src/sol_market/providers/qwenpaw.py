@@ -47,7 +47,7 @@ def load_bundle(snapshot_dir: str | Path) -> dict[str, Any]:
     datasets = manifest.get("datasets", {})
     required = {
         "klines", "open_interest", "taker_flow", "top_trader_accounts",
-        "top_trader_positions", "orderbook", "mark_premium_funding",
+        "top_trader_positions", "global_account_ratio", "orderbook", "mark_premium_funding",
     }
     missing = sorted(required - set(datasets))
     if missing:
