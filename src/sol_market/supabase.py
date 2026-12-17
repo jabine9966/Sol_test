@@ -31,6 +31,12 @@ class SupabaseRest:
         result = self.http.post(url, rows, headers)
         return result if isinstance(result, list) else ([] if result is None else [result])
 
+    def select(self, table: str, params: dict | None = None):
+        self._validate_table(table)
+        headers = {"apikey": self.key}
+        result = self.http.get(f"{self.base}/{table}", params or {"select": "*"}, headers)
+        return result if isinstance(result, list) else ([] if result is None else [result])
+
     def update(self, table: str, filters: dict, values: dict):
         self._validate_table(table)
         query = urlencode(filters)
