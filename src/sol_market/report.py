@@ -744,7 +744,7 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
         f"本轮新增写入原有概率统计CSV：{signals_appended} 条。",
     )
     if closed_attempt:
-        audit_row = f"| 已平仓巨鲸记录同步 | {closed_attempt.get('status')}（保存 {closed_attempt.get('records_saved', 0)} 条；分页未完成：{closed_attempt.get('pagination_incomplete', False)}） |\\n"
+        audit_row = f"| 已平仓巨鲸记录同步 | {closed_attempt.get('status')}（保存 {closed_attempt.get('records_saved', 0)} 条；分页未完成：{closed_attempt.get('pagination_incomplete', False)}） |\n"
         marker = "| 个体巨鲸扫描 |"
         pos = markdown.find(marker)
         if pos >= 0:
