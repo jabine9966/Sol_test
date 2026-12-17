@@ -249,6 +249,7 @@ def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[st
         url = metadata.get("account_url")
         account_label = f"[{label}]({url})" if url else label
         values = {}
+        numeric_changes = {}
         current_time = _dt(current["captured_at"])
         for period, delta, tolerance in periods:
             target = current_time - delta
@@ -256,10 +257,12 @@ def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[st
             baseline = max(candidates, key=lambda x: _dt(x["captured_at"])) if candidates else None
             if baseline is None or target - _dt(baseline["captured_at"]) > tolerance:
                 values[period] = "历史基准不足"
+                numeric_changes[period] = None
             else:
                 size_delta = abs(float(current.get("position_size") or 0)) - abs(float(baseline.get("position_size") or 0))
                 notional_delta = float(current.get("notional_usd") or 0) - float(baseline.get("notional_usd") or 0)
                 values[period] = f"{size_delta:+,.2f} SOL / {notional_delta:+,.0f} USD"
+                numeric_changes[period] = {"size": size_delta, "notional": notional_delta}
         event = metadata.get("last_event") or "无事件标签"
         notional = float(current.get("notional_usd") or 0)
         lines.append(
@@ -269,7 +272,7 @@ def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[st
         records.append({"exchange": exchange, "account_key": key, "direction": side, "notional_usd": notional,
                         "position_size": current.get("position_size"), "leverage": current.get("leverage"),
                         "unrealized_pnl": current.get("unrealized_pnl"), "captured_at": current.get("captured_at"),
-                        "period_changes": values, "last_event": event})
+                        "period_changes": values, "period_change_values": numeric_changes, "last_event": event})
     if not lines:
         lines = ["| — | — | — | — | — | — | — | — | — | — | 当前没有可验证的合格仓位快照 |"]
         summary = "最近8小时没有可验证的单仓名义价值严格大于500,000 USDT的当前仓位快照。"
@@ -316,6 +319,27 @@ def _build_whale_aggregate(records: list[dict], oi_rows: list[dict]) -> list[str
         long_rows = [x for x in records if x["exchange"] == exchange and x["direction"] == "LONG"]
         short_rows = [x for x in records if x["exchange"] == exchange and x["direction"] == "SHORT"]
         lines.append(f"| {exchange} | {len(long_rows)} | {_fmt(sum(abs(float(x.get('position_size') or 0)) for x in long_rows),2)} | {_fmt(sum(float(x.get('notional_usd') or 0) for x in long_rows),0)} | {len(short_rows)} | {_fmt(sum(abs(float(x.get('position_size') or 0)) for x in short_rows),2)} | {_fmt(sum(float(x.get('notional_usd') or 0) for x in short_rows),0)} |")
+    lines.extend([
+        "",
+        "| 周期 | 多头SOL净变化 | 空头SOL净变化 | 多头名义价值净变化(USD) | 空头名义价值净变化(USD) |",
+        "|---|---:|---:|---:|---:|",
+    ])
+    for period in ("15m", "2h", "4h", "8h"):
+        changes = {side: {"size": 0.0, "notional": 0.0, "count": 0} for side in ("LONG", "SHORT")}
+        for record in records:
+            change = (record.get("period_change_values") or {}).get(period)
+            if change is not None:
+                side = record["direction"]
+                changes[side]["size"] += float(change["size"])
+                changes[side]["notional"] += float(change["notional"])
+                changes[side]["count"] += 1
+        lines.append(
+            f"| {period} | {_fmt(changes['LONG']['size'],2) if changes['LONG']['count'] else '基准不足'} | "
+            f"{_fmt(changes['SHORT']['size'],2) if changes['SHORT']['count'] else '基准不足'} | "
+            f"{_fmt(changes['LONG']['notional'],0) if changes['LONG']['count'] else '基准不足'} | "
+            f"{_fmt(changes['SHORT']['notional'],0) if changes['SHORT']['count'] else '基准不足'} |"
+        )
+    lines.append("说明：周期净变化按当前仍合格的账户/方向仓位逐个与历史快照比较；新进入门槛或已跌出门槛的账户不纳入该周期聚合，避免把不完整账户样本误报为全体巨鲸净流量。")
     oi_map = {str(x.get("exchange","")).lower(): x for x in oi_rows if x.get("interval") == "15m"}
     lines.extend([
         "",
