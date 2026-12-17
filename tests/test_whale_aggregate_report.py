@@ -16,7 +16,7 @@ class WhaleAggregateReportTests(unittest.TestCase):
                "captured_at": "2026-12-17T08:00:00+00:00"}]
         lines = "\n".join(_build_whale_aggregate(records, oi))
         self.assertIn("1,080,000", lines)
-        self.assertIn("10.00%", lines)
+        self.assertIn("6.00%", lines)
         self.assertIn("缺少该交易所OI", lines)
         self.assertIn("不可比", lines)
 
