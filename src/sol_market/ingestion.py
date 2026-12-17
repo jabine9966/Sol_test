@@ -249,6 +249,29 @@ def _finish_run(db: SupabaseRest, run_id: int, status: str, received: int, saved
     })
 
 
+def _upsert_whale_accounts(db: SupabaseRest, accounts: list[dict], seen_at: str) -> list[dict]:
+    if not accounts:
+        return []
+    existing = db.select("whale_accounts", {
+        "select": "id,source,exchange,account_key,first_seen_at", "limit": "5000",
+    })
+    first_seen = {
+        (x["source"], x["exchange"], x["account_key"]): x["first_seen_at"]
+        for x in existing
+    }
+    prepared = []
+    for row in accounts:
+        item = dict(row)
+        key = (item["source"], item["exchange"], item["account_key"])
+        item["first_seen_at"] = first_seen.get(key, seen_at)
+        item["last_seen_at"] = seen_at
+        prepared.append(item)
+    saved = []
+    for batch in _chunks(prepared):
+        saved.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
+    return saved
+
+
 def ingest_market(settings, db: SupabaseRest, task_slot: str) -> dict:
     run_id = _start_run(db, "binance_qwenpaw", "market_snapshot", task_slot)
     received = saved = 0
@@ -282,10 +305,8 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             key = (row["source"], row["exchange"], row["account_key"])
             if key not in seen:
                 seen.add(key)
-                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label")} | {"last_seen_at": datetime.now(timezone.utc).isoformat(), "is_tracked": True})
-        account_rows = []
-        for batch in _chunks(accounts):
-            account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
+                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label")} | {"is_tracked": True})
+        account_rows = _upsert_whale_accounts(db, accounts, datetime.now(timezone.utc).isoformat())
         account_ids = {(x["source"], x["exchange"], x["account_key"]): int(x["id"]) for x in account_rows}
         position_rows = []
         for row in rows:
@@ -353,20 +374,18 @@ def ingest_closed_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             if key not in seen:
                 seen.add(key)
                 accounts.append({
-                    "source": "traderspy", "exchange": item["exchange"],
+                    "source": "TraderSpy", "exchange": item["exchange"],
                     "account_key": item["account_key"], "account_label": item.get("account_name"),
-                    "last_seen_at": now.isoformat(), "is_tracked": True,
+                    "is_tracked": True,
                 })
-        account_rows = []
-        for batch in _chunks(accounts):
-            account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
+        account_rows = _upsert_whale_accounts(db, accounts, now.isoformat())
         account_ids = {(x["source"], x["exchange"], x["account_key"]): int(x["id"]) for x in account_rows}
         rows = []
         for item in positions:
-            account_id = account_ids.get(("traderspy", item["exchange"], item["account_key"]))
+            account_id = account_ids.get(("TraderSpy", item["exchange"], item["account_key"]))
             if account_id is None:
                 found = db.select("whale_accounts", {
-                    "select": "id", "source": "eq.traderspy", "exchange": f"eq.{item['exchange']}",
+                    "select": "id", "source": "eq.TraderSpy", "exchange": f"eq.{item['exchange']}",
                     "account_key": f"eq.{item['account_key']}", "limit": "1",
                 })
                 account_id = int(found[0]["id"]) if found else None
@@ -377,7 +396,7 @@ def ingest_closed_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             ))
             event_key = hashlib.sha256(event_material.encode("utf-8")).hexdigest()
             rows.append({
-                "source": "traderspy", "exchange": item["exchange"], "account_key": item["account_key"],
+                "source": "TraderSpy", "exchange": item["exchange"], "account_key": item["account_key"],
                 "account_label": item.get("account_name"), "symbol": "SOLUSDT",
                 "position_side": item["position_side"], "position_size": item["position_size"],
                 "entry_price": item.get("entry_price"), "close_price": item.get("close_price"),

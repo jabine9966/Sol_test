@@ -61,7 +61,8 @@ export default {
             (side === "LONG" || side === "SHORT") && Number.isFinite(notional) && notional > minNotional && p.isOpen !== false;
         }).map(p => ({
           exchange: String(p.source).toLowerCase(),
-          account_key: String(p.source).toLowerCase() + ":" + String(p.topTraderId || ""),
+          source: "TraderSpy",
+          account_key: String(p.topTraderId || ""),
           account_id: String(p.topTraderId || ""),
           account_name: p.traderName || null,
           account_url: p.traderUrl || null,
@@ -115,8 +116,8 @@ export default {
             (side === "LONG" || side === "SHORT") && Number.isFinite(closeTime) && closeTime > since &&
             Number.isFinite(notional) && notional > minNotional && p.isOpen === false;
         }).map(p => ({
-          exchange: String(p.source).toLowerCase(), account_id: String(p.topTraderId || ""),
-          account_key: String(p.source).toLowerCase() + ":" + String(p.topTraderId || ""),
+          exchange: String(p.source).toLowerCase(), source: "TraderSpy", account_id: String(p.topTraderId || ""),
+          account_key: String(p.topTraderId || ""),
           account_name: p.traderName || null, trader_url: p.traderUrl || null, symbol: "SOLUSDT",
           position_side: String(p.side).toUpperCase(), position_size: Number(p.size),
           entry_price: p.entryPrice == null ? null : Number(p.entryPrice),
