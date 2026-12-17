@@ -1,6 +1,6 @@
-| 已平仓巨鲸记录同步 | success（保存 2 条；分页未完成：False） |\n# SOLUSDT 永续合约综合市场报告
+# SOLUSDT 永续合约综合市场报告
 
-> 报告时间：2026-12-17 16:07:33 UTC+8  
+> 报告时间：2026-12-17 16:08:24 UTC+8  
 > 数据来源：QwenPaw → Binance USDⓈ-M Futures → GitHub Actions → Supabase  
 > 快照采集：2026-12-17 15:31:04 UTC+8 · 数据状态：**过期/时钟异常** · 本报告不自动下单
 
@@ -11,7 +11,7 @@ SOLUSDT最新已收盘5m价格为56.05，24h涨跌+1.32%；1h结构为震荡/分
 - **综合方向：** 震荡/周期分歧
 - **1h结构：** 震荡/分化；**4h结构：** 偏空/震荡
 - **15m / 30m RSI(14)：** 79.7 / 76.7
-- **交易状态：** 暂停新开仓：快照已过期（约36分钟），等待新快照。
+- **交易状态：** 暂停新开仓：快照已过期（约37分钟），等待新快照。
 
 ![SOL 多周期市场图](reports/sol_market_dashboard.svg)
 
@@ -96,21 +96,21 @@ SOLUSDT最新已收盘5m价格为56.05，24h涨跌+1.32%；1h结构为震荡/分
 | 交易所 | Wallet地址/账户标识 | 方向 | 名义价值(USD) | 杠杆 | 未实现盈亏(USD) | 15m仓位净变化 | 2h仓位净变化 | 4h仓位净变化 | 8h仓位净变化 | TraderSpy最近事件 |
 |---|---|---|---:|---:|---:|---|---|---|---|---|
 | hyperliquid | [0xe813...6d74](https://traderspy.app/spy/0xe81309ec9b79309e4d108ae3a92d1aa618cd6d74?source=hyperliquid) | LONG | 21,497,338 | 3.00x | -5,520,164 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 无事件标签 |
-| hyperliquid | [0x3dc9...54b0](https://traderspy.app/spy/0x3dc908374e11623d8eb9f07dfc7a2e5e803a54b0?source=hyperliquid) | SHORT | 12,334,311 | 20.00x | 8,827,463 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | partial_close |
+| hyperliquid | [0x3dc9...54b0](https://traderspy.app/spy/0x3dc908374e11623d8eb9f07dfc7a2e5e803a54b0?source=hyperliquid) | SHORT | 12,327,491 | 20.00x | 8,834,283 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | partial_close |
 | hyperliquid | [0x9c89...600e](https://traderspy.app/spy/0x9c89f595f5515609ad61f6fda94beff85ae6600e?source=hyperliquid) | LONG | 10,623,913 | 20.00x | -11,205,103 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
-| hyperliquid | [NMTD -Thank you Jeff](https://traderspy.app/spy/0xf517639a8872e756ac98d3c65507d2ebc25cc032?source=hyperliquid) | SHORT | 9,116,142 | 20.00x | -375,760 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
+| hyperliquid | [NMTD -Thank you Jeff](https://traderspy.app/spy/0xf517639a8872e756ac98d3c65507d2ebc25cc032?source=hyperliquid) | SHORT | 9,114,678 | 20.00x | -374,296 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | binance | [4988436858904400384](https://traderspy.app/spy/4988436858904400384?source=binance) | LONG | 6,062,102 | 10.00x | -422,069 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 无事件标签 |
-| hyperliquid | [0xb581...6f4f](https://traderspy.app/spy/0xb581d667c53fd8a50bf7ffd817be0e62daa16f4f?source=hyperliquid) | LONG | 5,620,300 | 3.00x | -5,660,409 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
-| hyperliquid | [0xca49...53c8](https://traderspy.app/spy/0xca4903c207a0df58bf37d4bc8bbc5210726f53c8?source=hyperliquid) | SHORT | 4,193,123 | 20.00x | 1,637,392 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
-| okx | [bitshark](https://traderspy.app/spy/91CCB52B97C20FA2?source=okx) | LONG | 3,023,981 | 10.00x | -69,281 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
+| hyperliquid | [0xb581...6f4f](https://traderspy.app/spy/0xb581d667c53fd8a50bf7ffd817be0e62daa16f4f?source=hyperliquid) | LONG | 5,601,000 | 3.00x | -5,679,709 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
+| hyperliquid | [0xca49...53c8](https://traderspy.app/spy/0xca4903c207a0df58bf37d4bc8bbc5210726f53c8?source=hyperliquid) | SHORT | 4,190,206 | 20.00x | 1,640,309 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
+| okx | [bitshark](https://traderspy.app/spy/91CCB52B97C20FA2?source=okx) | LONG | 3,022,362 | 10.00x | -70,900 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | hyperliquid | [thank you JEFF](https://traderspy.app/spy/0x2d23b731e5f04996a2dfdbe434c7d922afdb5e00?source=hyperliquid) | SHORT | 2,878,336 | 20.00x | 169,861 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | hyperliquid | [0xc26c...b8f4](https://traderspy.app/spy/0xc26cbb6483229e0d0f9a1cab675271eda535b8f4?source=hyperliquid) | LONG | 2,600,665 | 6.00x | -108,361 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | binance | [4856182578775743744](https://traderspy.app/spy/4856182578775743744?source=binance) | LONG | 2,184,539 | 20.00x | 3,814 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 无事件标签 |
 | hyperliquid | [0x7766...0471](https://traderspy.app/spy/0x77662182fbcc368f94a1dcfd55cacffc1ec10471?source=hyperliquid) | SHORT | 2,025,755 | 20.00x | -11,427 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | hyperliquid | [0x9946...f6b9](https://traderspy.app/spy/0x99466e1f59811cce3f71a8fa8bf3430ec367f6b9?source=hyperliquid) | LONG | 2,015,439 | 20.00x | -407,424 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
-| hyperliquid | [0x9321...d75a](https://traderspy.app/spy/0x9321d8117e73b0c79035f0e87debcfd8dbb1d75a?source=hyperliquid) | SHORT | 1,967,105 | 20.00x | 101,079 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | partial_close |
+| hyperliquid | [0x9321...d75a](https://traderspy.app/spy/0x9321d8117e73b0c79035f0e87debcfd8dbb1d75a?source=hyperliquid) | SHORT | 1,960,350 | 20.00x | 107,834 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | partial_close |
 | hyperliquid | [0x2beb...fea0](https://traderspy.app/spy/0x2beb240185b37c2f280d3e7d71cb9f3eeb2cfea0?source=hyperliquid) | LONG | 1,823,279 | 20.00x | 51,146 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | partial_close |
-| hyperliquid | [0x45d2...4029](https://traderspy.app/spy/0x45d26f28196d226497130c4bac709d808fed4029?source=hyperliquid) | SHORT | 1,638,190 | 20.00x | 1,087,586 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
+| hyperliquid | [0x45d2...4029](https://traderspy.app/spy/0x45d26f28196d226497130c4bac709d808fed4029?source=hyperliquid) | SHORT | 1,637,048 | 20.00x | 1,088,728 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | hyperliquid | [0xb1ec...e86a](https://traderspy.app/spy/0xb1ec7febea4f841d525785955b7fe0e812d6e86a?source=hyperliquid) | SHORT | 1,490,357 | 20.00x | 134,353 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 无事件标签 |
 | binance | [5002917326304805120](https://traderspy.app/spy/5002917326304805120?source=binance) | LONG | 1,433,683 | 20.00x | -13,660 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 | hyperliquid | [0x83b6...e049](https://traderspy.app/spy/0x83b60765df7af084b81bfa5245fee7fdc172e049?source=hyperliquid) | LONG | 1,404,604 | 20.00x | -599,915 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
@@ -122,7 +122,7 @@ SOLUSDT最新已收盘5m价格为56.05，24h涨跌+1.32%；1h结构为震荡/分
 | binance | [4656258462790739456](https://traderspy.app/spy/4656258462790739456?source=binance) | LONG | 664,808 | 5.00x | 96,620 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 无事件标签 |
 | binance | [5283295835373227521](https://traderspy.app/spy/5283295835373227521?source=binance) | LONG | 554,316 | 25.00x | -121,807 | 历史基准不足 | 历史基准不足 | 历史基准不足 | 历史基准不足 | increase |
 
-本次TraderSpy巨鲸扫描成功，收到 26 条合格持仓记录；当前合格仓位 26 个：多头 14 个、空头 12 个；最近快照时间 2026-12-17T08:07:29.573000+00:00。
+本次TraderSpy巨鲸扫描成功，收到 26 条合格持仓记录；当前合格仓位 26 个：多头 14 个、空头 12 个；最近快照时间 2026-12-17T08:08:23+00:00。
 
 说明：各周期仓位数量净变化由当前快照与该周期前最近一条快照计算；名义价值变化同时受价格变动影响。TraderSpy当前持仓接口返回的是仓位快照和事件标签，不是逐笔成交回报，因此这里不会把仓位净变化伪称为实际成交明细。
 
@@ -188,7 +188,7 @@ SOLUSDT最新已收盘5m价格为56.05，24h涨跌+1.32%；1h结构为震荡/分
 | QwenPaw manifest | completed |
 | 八类数据集 | 7/8（尚未全部接入/通过） |
 | 快照采集时间 | 2026-12-17 15:31:04 UTC+8 |
-| 快照年龄 | 36.5 分钟 |
+| 快照年龄 | 37.3 分钟 |
 | 数据新鲜度 | 过期/时钟异常（新开仓信号要求不超过30分钟） |
 | 未收盘K线 | 已过滤 |
 | OI窗口 | 15m / 30m / 1h / 2h / 4h / 8h |
@@ -196,9 +196,9 @@ SOLUSDT最新已收盘5m价格为56.05，24h涨跌+1.32%；1h结构为震荡/分
 | 全市场账户多空比 | 未接入 |
 | Top Trader账户/持仓比例 | 已接入 |
 | 个体巨鲸扫描 | success |
-| 爆仓数据 | 当前快照未提供 |
+| 已平仓巨鲸记录同步 | skipped（保存 0 条；分页未完成：False） |\n| 爆仓数据 | 当前快照未提供 |
 | Supabase本次市场入库 | 3815 条 |
-| 任务编号 | github-50006896170 |
+| 任务编号 | github-50007045831 |
 
 ---
 *自动生成；所有价格保留两位小数。缺失数据明确标记，不以其他指标代替；过期数据不生成新开仓指令。*
