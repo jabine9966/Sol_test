@@ -11,5 +11,5 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
 if [ -f requirements.txt ] && [ -s requirements.txt ]; then pip install -r requirements.txt; fi
-chmod +x run_once.sh setup_scheduler.sh collector.py
+chmod +x run_once.sh run_and_upload.sh upload_latest.sh setup_scheduler.sh collector.py
 echo "Install complete. Copy .env.example to .env and set REPO_DIR."
