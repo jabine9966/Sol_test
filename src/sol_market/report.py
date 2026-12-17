@@ -180,7 +180,7 @@ def _append_signal_records(root: Path, signals: list[dict]) -> int:
             "smart_money_bias": "见本轮报告市场结构；来源独立标注。",
             "whale_bias": "见本轮报告巨鲸模块；缺失时不推断方向。",
             "technical_confluence": "RSI14 threshold crossover; see report multi-timeframe structure.",
-            "risk_review": "LIMIT midpoint; TP +1.2%; SL -2.5%; strategy entry validity 1h and outcome horizon 4h. Legacy validator remains unchanged: OKX 1m price-touch proxy.",
+            "risk_review": "LIMIT midpoint; TP +1.2%; SL -2.5%; strategy entry validity 1h and outcome horizon 4h. Legacy validator remains unchanged: OKX 1m price-touch proxy, 2h post-entry window.",
         })
         rows.append(row)
         existing.add(signal_id)
@@ -307,7 +307,11 @@ def _probability_report(stats: dict | None, now: datetime) -> str:
     for direction in ("LONG", "SHORT"):
         row = (stats.get("direction") or {}).get(direction) or {}
         lines.append(f"| {direction} | {row.get('total', '—')} | {row.get('entry_evaluated', '—')} | {pct(row.get('entry_touch_probability'))} | {row.get('post_entry_evaluated', '—')} | {pct(row.get('tp_probability'))} |")
-    lines.extend(["", "注意：这是OKX 1m K线价格触及代理统计，不是Binance真实成交记录或账户盈亏。"])
+    lines.extend([
+        "",
+        "原有验证器在入场价触及后固定评估2小时；当前RSI策略报告的策略观察期为4小时，因此本表不能解释为该4小时策略的胜率。",
+        "注意：这是OKX 1m K线价格触及代理统计，不是Binance真实成交记录或账户盈亏。",
+    ])
     return "\n".join(lines)
 
 
@@ -529,7 +533,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         "entry_validity_hours": 1,
         "outcome_validity_hours": 4,
         "historical_probability": (probability_stats or {}).get("post_entry"),
-        "probability_note": "读取原有 data/statistics.json；原有 OKX 1m 验证脚本、CSV字段、状态机和统计公式未改动。",
+        "probability_note": "读取原有 data/statistics.json；原有验证器为OKX 1m价格触及，入场触及后固定评估2小时；脚本、CSV字段、状态机和公式未改动。",
     }
     structure_json = {
         "timeframes": features,
