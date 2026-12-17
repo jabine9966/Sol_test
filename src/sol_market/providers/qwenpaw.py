@@ -8,6 +8,9 @@ from typing import Any
 
 TIMEFRAMES = ("5m", "15m", "30m", "1h", "2h", "4h")
 WINDOWS = {"5m": 1, "15m": 3, "30m": 6, "1h": 12, "2h": 24, "4h": 48, "8h": 96}
+GLOBAL_ACCOUNT_WINDOWS = {"15m": 1, "30m": 2, "1h": 4, "2h": 8, "4h": 16, "8h": 32}
+FIVE_MINUTES_MS = 5 * 60 * 1000
+FIFTEEN_MINUTES_MS = 15 * 60 * 1000
 FILES = (
     "klines.json", "open_interest.json", "taker_flow.json",
     "top_trader_accounts.json", "top_trader_positions.json",
@@ -67,12 +70,33 @@ def load_bundle(snapshot_dir: str | Path) -> dict[str, Any]:
     return {"manifest": manifest, "files": files, "snapshot_dir": str(root)}
 
 
-def _series(bundle: dict, name: str) -> list[dict]:
+def _series(bundle: dict, name: str, period: str | None = None) -> list[dict]:
     data = bundle["files"][name]["data"]
     if not isinstance(data, list) or not data:
         raise ValueError(f"{name} has no historical records")
-    rows = sorted(data, key=lambda row: int(row["timestamp"]))
-    return rows
+    if period is not None:
+        data = [row for row in data if row.get("period") == period]
+        if not data:
+            raise ValueError(f"{name} has no {period} historical records")
+    return sorted(data, key=lambda row: int(row["timestamp"]))
+
+
+def _window_pair(rows: list[dict], filename: str, interval: str, bars: int, step_ms: int) -> tuple[dict, dict]:
+    required = bars + 1
+    if len(rows) < required:
+        raise ValueError(
+            f"{filename} {interval} window requires {required} records at "
+            f"{step_ms // 60000}-minute cadence; found {len(rows)}"
+        )
+    window = rows[-required:]
+    timestamps = [int(row["timestamp"]) for row in window]
+    for previous, current in zip(timestamps, timestamps[1:]):
+        if current - previous != step_ms:
+            raise ValueError(
+                f"{filename} {interval} window has a timestamp gap or duplicate; "
+                f"expected {step_ms} ms cadence"
+            )
+    return window[-1], window[0]
 
 
 def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
@@ -146,11 +170,8 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
         ("top_trader_positions.json", "position_ratio"),
     ):
         rows = _series(bundle, filename)
-        if len(rows) < 97:
-            raise ValueError(f"{filename} history must contain at least 97 five-minute records")
         for interval, bars in WINDOWS.items():
-            current = rows[-1]
-            baseline = rows[-(bars + 1)]
+            current, baseline = _window_pair(rows, filename, interval, bars, FIVE_MINUTES_MS)
             long_ratio = float(current["longAccount"])
             short_ratio = float(current["shortAccount"])
             structures.append({
@@ -171,12 +192,13 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
             })
 
     if "global_account_ratio.json" in files:
-        rows = _series(bundle, "global_account_ratio.json")
-        if len(rows) < 97:
-            raise ValueError("global_account_ratio history must contain at least 97 five-minute records")
-        for interval, bars in WINDOWS.items():
-            current = rows[-1]
-            baseline = rows[-(bars + 1)]
+        # Binance globalLongShortAccountRatio does not support an 8h period.
+        # Use only its 15m series and derive all requested windows from 15m bars.
+        rows = _series(bundle, "global_account_ratio.json", period="15m")
+        for interval, bars in GLOBAL_ACCOUNT_WINDOWS.items():
+            current, baseline = _window_pair(
+                rows, "global_account_ratio.json", interval, bars, FIFTEEN_MINUTES_MS
+            )
             long_ratio = float(current["longAccount"])
             short_ratio = float(current["shortAccount"])
             long_short_ratio = float(current["longShortRatio"])

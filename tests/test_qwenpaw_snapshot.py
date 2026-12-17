@@ -59,10 +59,21 @@ class QwenPawSnapshotTests(unittest.TestCase):
                         "symbol": "SOLUSDT", "longAccount": "0.6", "shortAccount": "0.4",
                         "longShortRatio": "1.5", "timestamp": ts
                     })
+            for i in range(40):
+                ts = as_of_ms - (39 - i) * 900000
+                long_account = 0.70 + i * 0.001
+                short_account = 1.0 - long_account
                 files["global_account_ratio.json"]["data"].append({
-                    "symbol": "SOLUSDT", "longAccount": "0.72", "shortAccount": "0.28",
-                    "longShortRatio": str(0.72 / 0.28), "timestamp": ts
+                    "symbol": "SOLUSDT", "longAccount": str(long_account), "shortAccount": str(short_account),
+                    "longShortRatio": str(long_account / short_account), "timestamp": ts, "period": "15m"
                 })
+            # Later timestamps from other native periods must never contaminate the 15m-derived windows.
+            files["global_account_ratio.json"]["data"].extend([
+                {"symbol": "SOLUSDT", "longAccount": "0.99", "shortAccount": "0.01",
+                 "longShortRatio": "99", "timestamp": as_of_ms + 900000, "period": "30m"},
+                {"symbol": "SOLUSDT", "longAccount": "0.98", "shortAccount": "0.02",
+                 "longShortRatio": "49", "timestamp": as_of_ms + 1800000, "period": "1h"},
+            ])
 
             for name, wrapper in files.items():
                 wrapper.update({"schema_version": 1, "symbol": "SOLUSDT", "collected_at": collected, "source": "Binance USD-M Futures"})
@@ -80,9 +91,15 @@ class QwenPawSnapshotTests(unittest.TestCase):
             payload = build_market_payload(bundle)
             self.assertEqual(len(payload["candles"]["15m"]), 40)
             self.assertEqual(payload["open_interest"][-1]["interval"], "8h")
-            self.assertEqual(len(payload["market_structure"]), 21)
+            self.assertEqual(len(payload["market_structure"]), 20)
             all_accounts = next(x for x in payload["market_structure"] if x["trader_group"] == "all_accounts" and x["interval"] == "8h")
-            self.assertAlmostEqual(all_accounts["long_ratio"], 0.72)
+            self.assertAlmostEqual(all_accounts["long_ratio"], 0.739)
+            self.assertAlmostEqual(all_accounts["metadata"]["baseline_long_ratio"], 0.707)
+            self.assertAlmostEqual(all_accounts["metadata"]["long_ratio_change"], 0.032)
+            self.assertEqual(
+                {x["interval"] for x in payload["market_structure"] if x["trader_group"] == "all_accounts"},
+                {"15m", "30m", "1h", "2h", "4h", "8h"},
+            )
             self.assertAlmostEqual(payload["open_interest"][0]["metadata"]["baseline_oi_usd"], 109900)
             self.assertAlmostEqual(payload["open_interest"][0]["oi_change_usd"], 100)
             self.assertAlmostEqual(payload["open_interest"][0]["oi_usd"], 110000)
@@ -90,6 +107,33 @@ class QwenPawSnapshotTests(unittest.TestCase):
             self.assertAlmostEqual(account_row["metadata"]["baseline_long_ratio"], 0.6)
             self.assertAlmostEqual(account_row["metadata"]["baseline_short_ratio"], 0.4)
             self.assertAlmostEqual(payload["taker_flow"][0]["volume_delta"], 4.0)
+
+
+    def _minimal_global_bundle(self, count=33, gap_at=None):
+        rows = []
+        end = 1_800_000_000_000
+        for i in range(count):
+            offset = count - 1 - i
+            ts = end - offset * 900000
+            if gap_at is not None and i >= gap_at:
+                ts += 60000
+            rows.append({
+                "timestamp": ts, "period": "15m", "longAccount": "0.7",
+                "shortAccount": "0.3", "longShortRatio": "2.3333"
+            })
+        return {"files": {"global_account_ratio.json": {"data": rows}}}
+
+    def test_global_account_ratio_requires_33_15m_records_for_8h(self):
+        from sol_market.providers.qwenpaw import _series, _window_pair, FIFTEEN_MINUTES_MS
+        rows = _series(self._minimal_global_bundle(32), "global_account_ratio.json", period="15m")
+        with self.assertRaisesRegex(ValueError, "requires 33 records"):
+            _window_pair(rows, "global_account_ratio.json", "8h", 32, FIFTEEN_MINUTES_MS)
+
+    def test_global_account_ratio_rejects_non_contiguous_15m_records(self):
+        from sol_market.providers.qwenpaw import _series, _window_pair, FIFTEEN_MINUTES_MS
+        rows = _series(self._minimal_global_bundle(33, gap_at=20), "global_account_ratio.json", period="15m")
+        with self.assertRaisesRegex(ValueError, "timestamp gap or duplicate"):
+            _window_pair(rows, "global_account_ratio.json", "8h", 32, FIFTEEN_MINUTES_MS)
 
     def test_missing_global_account_ratio_dataset_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
