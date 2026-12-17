@@ -110,14 +110,18 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
         current_contracts = float(current["sumOpenInterest"])
         current_usd = float(current["sumOpenInterestValue"])
         base_contracts = float(baseline["sumOpenInterest"])
+        base_usd = float(baseline["sumOpenInterestValue"])
         change = current_contracts - base_contracts
+        change_usd = current_usd - base_usd
         oi_rows.append({
             "source": "binance", "exchange": "binance", "symbol": symbol, "interval": interval,
             "oi_contracts": current_contracts, "oi_usd": current_usd,
             "oi_change": change,
             "oi_change_pct": (change / base_contracts * 100.0) if base_contracts else None,
+            "oi_change_usd": change_usd,
+            "oi_change_usd_pct": (change_usd / base_usd * 100.0) if base_usd else None,
             "captured_at": _iso_ms(current["timestamp"]),
-            "metadata": {"baseline_at": _iso_ms(baseline["timestamp"]), "baseline_oi_contracts": base_contracts},
+            "metadata": {"baseline_at": _iso_ms(baseline["timestamp"]), "baseline_oi_contracts": base_contracts, "baseline_oi_usd": base_usd},
         })
 
     taker_rows = _series(bundle, "taker_flow.json")
@@ -157,7 +161,11 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
                 "captured_at": _iso_ms(current["timestamp"]),
                 "metadata": {
                     "baseline_at": _iso_ms(baseline["timestamp"]),
+                    "baseline_long_ratio": float(baseline["longAccount"]),
+                    "baseline_short_ratio": float(baseline["shortAccount"]),
+                    "baseline_long_short_ratio": float(baseline["longShortRatio"]),
                     "long_ratio_change": long_ratio - float(baseline["longAccount"]),
+                    "short_ratio_change": short_ratio - float(baseline["shortAccount"]),
                     "long_short_ratio_change": float(current["longShortRatio"]) - float(baseline["longShortRatio"]),
                 },
             })
@@ -180,7 +188,11 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
                 "captured_at": _iso_ms(current["timestamp"]),
                 "metadata": {
                     "baseline_at": _iso_ms(baseline["timestamp"]),
+                    "baseline_long_ratio": float(baseline["longAccount"]),
+                    "baseline_short_ratio": float(baseline["shortAccount"]),
+                    "baseline_long_short_ratio": float(baseline["longShortRatio"]),
                     "long_ratio_change": long_ratio - float(baseline["longAccount"]),
+                    "short_ratio_change": short_ratio - float(baseline["shortAccount"]),
                     "long_short_ratio_change": long_short_ratio - float(baseline["longShortRatio"]),
                 },
             })
