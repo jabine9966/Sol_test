@@ -3,7 +3,7 @@
 Standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to clone the repository, configure Git access, install, run a manual test, and then enable the schedule.
 
 ## Scope
-- Collects SOLUSDT USD-M public market data.
+- Collects SOLUSDT USD-M public market data, including Binance global-account and Top Trader long/short ratios.
 - Writes latest snapshots to `data/binance/latest/`.
 - Keeps a rolling maximum of 8 days of local JSONL history under `var/history/` (not committed).
 - Does not generate trading signals, edit strategies, or change GitHub Actions.
@@ -44,6 +44,6 @@ This installs one cron task every 5 minutes. Collection and GitHub publication b
 - GitHub Actions reads the latest snapshot set, filters unfinished candles, upserts the supplied candle history and calculated derivative windows to Supabase, and generates the README report. It does not read QwenPaw's private local JSONL history.
 
 ## Endpoint caveats
-Binance endpoints have different native periods and history limits. Returned timestamps and native periods are preserved; 5-minute values are not fabricated. Top-trader ratio endpoints are aggregate account/position ratios, not individual whale trades. Order book is a point-in-time depth snapshot, not a reconstructed historical order book.
+Binance endpoints have different native periods and history limits. Returned timestamps and native periods are preserved; 5-minute values are not fabricated. Global long/short account ratio is the all-account aggregate; Top Trader endpoints are separate aggregate account/position ratios, not individual whale trades. Order book is a point-in-time depth snapshot, not a reconstructed historical order book.
 
-The manifest is `completed` only when all seven dataset groups succeed. Partial collection exits non-zero, so the upload script is not run and the last published GitHub snapshot remains intact.
+The manifest is `completed` only when all eight dataset groups succeed. Partial collection exits non-zero, so the upload script is not run and the last published GitHub snapshot remains intact.
