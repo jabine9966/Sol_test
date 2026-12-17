@@ -111,6 +111,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     five_min = candle_rows["5m"]
     if len(five_min) >= 289:
         price_change_24h = (latest_price / float(five_min[-289]["close"]) - 1) * 100
+    change_24h_text = f"{price_change_24h:+.2f}%" if price_change_24h is not None else "历史不足"
 
     oi = {x["interval"]: x for x in payload["open_interest"]}
     flow = {x["interval"]: x for x in payload["taker_flow"]}
@@ -208,7 +209,6 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     next_funding_display = _dt(next_funding).astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8") if next_funding else "—"
     funding_rate = funding.get("funding_rate")
     funding_rate_pct = float(funding_rate) * 100 if funding_rate is not None else None
-    change_24h_text = f"{price_change_24h:+.2f}%" if price_change_24h is not None else "历史不足"
     report_time = now.astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8")
     collected_local = collected_at.astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8")
     freshness_label = "新鲜" if fresh else "过期/时钟异常"

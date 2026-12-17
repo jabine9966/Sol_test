@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - "data/binance/latest/**"
       - "scripts/**"
       - "src/sol_market/**"
       - ".github/workflows/market-report.yml"
