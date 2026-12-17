@@ -281,6 +281,58 @@ def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[st
     return summary, lines, records
 
 
+def _build_whale_aggregate(records: list[dict], oi_rows: list[dict]) -> list[str]:
+    """Summarize qualifying whale positions and compare only exchange-matched OI."""
+    if not records:
+        return ["当前没有可聚合的合格巨鲸仓位。"]
+    totals = {}
+    for side in ("LONG", "SHORT"):
+        side_rows = [x for x in records if x["direction"] == side]
+        totals[side] = {
+            "count": len(side_rows),
+            "size": sum(abs(float(x.get("position_size") or 0)) for x in side_rows),
+            "notional": sum(float(x.get("notional_usd") or 0) for x in side_rows),
+        }
+    count_all = sum(x["count"] for x in totals.values())
+    size_all = sum(x["size"] for x in totals.values())
+    usd_all = sum(x["notional"] for x in totals.values())
+    lines = [
+        "| 方向 | 仓位数 | SOL数量 | 名义价值(USD) | 仓位数占比 | SOL数量占比 | 名义价值占比 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for side in ("LONG", "SHORT"):
+        x = totals[side]
+        lines.append(f"| {side} | {x['count']} | {_fmt(x['size'],2)} | {_fmt(x['notional'],0)} | {_fmt(x['count']/count_all*100,2,'%')} | {_fmt(x['size']/size_all*100 if size_all else None,2,'%')} | {_fmt(x['notional']/usd_all*100 if usd_all else None,2,'%')} |")
+    lines.append(f"| 合计 | {count_all} | {_fmt(size_all,2)} | {_fmt(usd_all,0)} | 100.00% | 100.00% | 100.00% |")
+    lines.extend([
+        "",
+        f"多空名义价值比（LONG / SHORT）：{_fmt(totals['LONG']['notional']/totals['SHORT']['notional'] if totals['SHORT']['notional'] else None,3)} : 1。",
+        "",
+        "| 交易所 | 多头仓位数 | 多头SOL | 多头名义价值(USD) | 空头仓位数 | 空头SOL | 空头名义价值(USD) |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ])
+    exchanges = sorted({x["exchange"] for x in records})
+    for exchange in exchanges:
+        long_rows = [x for x in records if x["exchange"] == exchange and x["direction"] == "LONG"]
+        short_rows = [x for x in records if x["exchange"] == exchange and x["direction"] == "SHORT"]
+        lines.append(f"| {exchange} | {len(long_rows)} | {_fmt(sum(abs(float(x.get('position_size') or 0)) for x in long_rows),2)} | {_fmt(sum(float(x.get('notional_usd') or 0) for x in long_rows),0)} | {len(short_rows)} | {_fmt(sum(abs(float(x.get('position_size') or 0)) for x in short_rows),2)} | {_fmt(sum(float(x.get('notional_usd') or 0) for x in short_rows),0)} |")
+    oi_map = {str(x.get("exchange","")).lower(): x for x in oi_rows if x.get("interval") == "15m"}
+    lines.extend([
+        "",
+        "| 交易所 | 巨鲸多头名义价值 | 巨鲸空头名义价值 | 市场OI名义价值 | 多头/OI | 空头/OI | 时间差 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ])
+    for exchange in exchanges:
+        long_usd = sum(float(x.get("notional_usd") or 0) for x in records if x["exchange"] == exchange and x["direction"] == "LONG")
+        short_usd = sum(float(x.get("notional_usd") or 0) for x in records if x["exchange"] == exchange and x["direction"] == "SHORT")
+        oi = oi_map.get(exchange)
+        exchange_times = [_dt(x["captured_at"]) for x in records if x["exchange"] == exchange]
+        gap = abs((max(exchange_times) - _dt(oi["captured_at"])).total_seconds()) / 60 if oi and exchange_times else None
+        comparable = bool(oi and oi.get("oi_usd") and gap is not None and gap <= 15)
+        lines.append(f"| {exchange} | {_fmt(long_usd,0)} | {_fmt(short_usd,0)} | {_fmt(oi.get('oi_usd'),0) if oi else '缺少该交易所OI'} | {_fmt(long_usd/float(oi['oi_usd'])*100,2,'%') if comparable else '不可比'} | {_fmt(short_usd/float(oi['oi_usd'])*100,2,'%') if comparable else '不可比'} | {_fmt(gap,1,' min') if gap is not None else '—'} |")
+    return lines
+
+
 def _probability_report(stats: dict | None, now: datetime) -> str:
     if not stats:
         return "未找到原有 data/statistics.json；统计文件尚未恢复或读取失败。"
@@ -424,28 +476,33 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     top_trader_lines = []
     for tf in STRUCTURE_WINDOWS:
         all_accounts = structures.get(("account_ratio", "all_accounts", tf), {})
+        all_meta = all_accounts.get("metadata") or {}
         all_account_lines.append(
-            f"| {tf} | {_fmt(all_accounts.get('long_ratio') * 100 if all_accounts.get('long_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(all_accounts.get('short_ratio') * 100 if all_accounts.get('short_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(all_accounts.get('long_short_ratio'), 3)} | {_fmt((all_accounts.get('metadata') or {}).get('long_short_ratio_change'), 3)} |"
+            f"| {tf} | {_fmt(all_meta.get('baseline_long_ratio') * 100 if all_meta.get('baseline_long_ratio') is not None else None, 2, '%')} → {_fmt(all_accounts.get('long_ratio') * 100 if all_accounts.get('long_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(all_meta.get('baseline_short_ratio') * 100 if all_meta.get('baseline_short_ratio') is not None else None, 2, '%')} → {_fmt(all_accounts.get('short_ratio') * 100 if all_accounts.get('short_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(all_meta.get('baseline_long_short_ratio'), 3)} → {_fmt(all_accounts.get('long_short_ratio'), 3)} | {_fmt(all_meta.get('long_short_ratio_change'), 3)} |"
         )
         acct = structures.get(("account_ratio", "top_trader", tf), {})
         pos = structures.get(("position_ratio", "top_trader", tf), {})
+        acct_meta, pos_meta = acct.get("metadata") or {}, pos.get("metadata") or {}
         top_trader_lines.append(
-            f"| {tf} | {_fmt(acct.get('long_ratio') * 100 if acct.get('long_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(acct.get('short_ratio') * 100 if acct.get('short_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(acct.get('long_short_ratio'), 3)} ({_fmt((acct.get('metadata') or {}).get('long_short_ratio_change'), 3)}) | "
-            f"{_fmt(pos.get('long_ratio') * 100 if pos.get('long_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(pos.get('short_ratio') * 100 if pos.get('short_ratio') is not None else None, 2, '%')} | "
-            f"{_fmt(pos.get('long_short_ratio'), 3)} ({_fmt((pos.get('metadata') or {}).get('long_short_ratio_change'), 3)}) |"
+            f"| {tf} | {_fmt(acct_meta.get('baseline_long_ratio') * 100 if acct_meta.get('baseline_long_ratio') is not None else None, 2, '%')} → {_fmt(acct.get('long_ratio') * 100 if acct.get('long_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(acct_meta.get('baseline_short_ratio') * 100 if acct_meta.get('baseline_short_ratio') is not None else None, 2, '%')} → {_fmt(acct.get('short_ratio') * 100 if acct.get('short_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(acct_meta.get('baseline_long_short_ratio'), 3)} → {_fmt(acct.get('long_short_ratio'), 3)} ({_fmt(acct_meta.get('long_short_ratio_change'), 3)}) | "
+            f"{_fmt(pos_meta.get('baseline_long_ratio') * 100 if pos_meta.get('baseline_long_ratio') is not None else None, 2, '%')} → {_fmt(pos.get('long_ratio') * 100 if pos.get('long_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(pos_meta.get('baseline_short_ratio') * 100 if pos_meta.get('baseline_short_ratio') is not None else None, 2, '%')} → {_fmt(pos.get('short_ratio') * 100 if pos.get('short_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(pos_meta.get('baseline_long_short_ratio'), 3)} → {_fmt(pos.get('long_short_ratio'), 3)} ({_fmt(pos_meta.get('long_short_ratio_change'), 3)}) |"
         )
 
     oi_lines = []
     for tf in OI_WINDOWS:
         row = oi.get(tf, {})
+        meta = row.get("metadata") or {}
         oi_lines.append(
-            f"| {tf} | {_fmt(row.get('oi_usd'), 0)} | {_fmt(row.get('oi_contracts'), 2)} | "
-            f"{_fmt(row.get('oi_change'), 2)} | {_fmt(row.get('oi_change_pct'), 2, '%')} |"
+            f"| {tf} | {_fmt(meta.get('baseline_oi_usd'), 0)} → {_fmt(row.get('oi_usd'), 0)} | "
+            f"{_fmt(row.get('oi_change_usd'), 0)} ({_fmt(row.get('oi_change_usd_pct'), 2, '%')}) | "
+            f"{_fmt(meta.get('baseline_oi_contracts'), 2)} → {_fmt(row.get('oi_contracts'), 2)} | "
+            f"{_fmt(row.get('oi_change'), 2)} ({_fmt(row.get('oi_change_pct'), 2, '%')}) |"
         )
 
     flow_lines = []
@@ -497,6 +554,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     )
     whale_run = whale_attempt if whale_attempt and whale_attempt.get("status") == "success" else None
     whale_text, whale_lines, whale_records = _build_whale_report(whale_snapshots or [], whale_accounts or [])
+    whale_aggregate_lines = _build_whale_aggregate(whale_records, payload["open_interest"])
     if whale_run:
         whale_text = f"本次TraderSpy巨鲸扫描成功，收到 {whale_run.get('records_received', 0)} 条合格持仓记录；{whale_text}"
     elif whale_attempt:
@@ -578,7 +636,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ### 2.1 OI变化（Binance SOLUSDT永续）
 
-| 周期 | OI名义价值(USD) | OI合约数量(SOL) | OI变化(SOL) | OI变化率 |
+| 周期 | OI名义价值：窗口起点 → 当前(USD) | 名义价值变化(USD/%) | OI数量：窗口起点 → 当前(SOL) | 数量变化(SOL/%) |
 |---|---:|---:|---:|---:|
 {chr(10).join(oi_lines)}
 
@@ -607,7 +665,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ### Binance全市场账户多空比
 
-| 周期 | 多头账户占比 | 空头账户占比 | 账户多空比 | 账户多空比变化 |
+| 周期 | 多头账户占比：起点 → 当前 | 空头账户占比：起点 → 当前 | 账户多空比：起点 → 当前 | 多空比变化 |
 |---|---:|---:|---:|---:|
 {chr(10).join(all_account_lines)}
 
@@ -615,7 +673,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ### Binance Top Trader账户与持仓多空比
 
-| 周期 | 多头账户占比 | 空头账户占比 | 账户多空比（变化） | 多头持仓占比 | 空头持仓占比 | 持仓多空比（变化） |
+| 周期 | 多头账户占比：起点 → 当前 | 空头账户占比：起点 → 当前 | 账户多空比：起点 → 当前（变化） | 多头持仓占比：起点 → 当前 | 空头持仓占比：起点 → 当前 | 持仓多空比：起点 → 当前（变化） |
 |---|---:|---:|---:|---:|---:|---:|
 {chr(10).join(top_trader_lines)}
 
@@ -628,6 +686,12 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 {chr(10).join(whale_lines)}
 
 {whale_text}
+
+### 4.2 巨鲸多空汇总与交易所分布
+
+{chr(10).join(whale_aggregate_lines)}
+
+说明：当前聚合仅统计最新快照中仍满足单仓名义价值严格大于500,000 USDT的仓位。交易所OI占比仅在同一交易所且OI与巨鲸快照时间差不超过15分钟时计算；若无该交易所OI或时间不匹配，标记为不可比。多头和空头分别除以该市场单边OI，不将多空gross exposure相加后冒充OI份额。
 
 说明：各周期仓位数量净变化由当前快照与该周期前最近一条快照计算；名义价值变化同时受价格变动影响。TraderSpy当前持仓接口返回的是仓位快照和事件标签，不是逐笔成交回报，因此这里不会把仓位净变化伪称为实际成交明细。
 
