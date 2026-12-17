@@ -58,7 +58,15 @@ def fetch_klines(interval):
         if len(batch) < 1500: break
         time.sleep(0.12)
     keys = ["open_time_ms","open","high","low","close","volume","close_time_ms","quote_volume","trade_count","taker_buy_base_volume","taker_buy_quote_volume","ignore"]
-    return [dict(zip(keys, row)) for row in rows]
+    out = []
+    for row in rows:
+        item = dict(zip(keys, row))
+        for field in ("open_time_ms", "close_time_ms", "trade_count"):
+            item[field] = int(item[field])
+        for field in ("open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base_volume", "taker_buy_quote_volume"):
+            item[field] = float(item[field])
+        out.append(item)
+    return out
 
 def collect():
     started = now_iso()
