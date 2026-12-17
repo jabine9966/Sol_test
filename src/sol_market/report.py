@@ -167,7 +167,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     account8 = structures.get(("account_ratio", "8h"), {})
     position8 = structures.get(("position_ratio", "8h"), {})
     market_summary = (
-        f"SOLUSDT最新已收盘5m价格为{latest_price:.2f}；1h结构为{trend_1h}，4h结构为{trend_4h}，"
+        f"SOLUSDT最新已收盘5m价格为{latest_price:.2f}，24h涨跌{change_24h_text}；1h结构为{trend_1h}，4h结构为{trend_4h}，"
         f"综合方向偏向{bias}。15m/30m RSI分别为{_fmt(rsi15,1)} / {_fmt(rsi30,1)}。"
         f"8h OI变化{_fmt(oi8.get('oi_change_pct'),2,'%')}，8h主动买卖量差{_fmt(cvd8.get('volume_delta'),2)} SOL。"
     )
@@ -189,8 +189,9 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         pos = structures[("position_ratio", tf)]
         deriv_lines.append(
             f"| {tf} | {_fmt(oi_row.get('oi_usd'),0)} | {_fmt(oi_row.get('oi_change_pct'),2,'%')} | "
-            f"{_fmt(flow_row.get('volume_delta'),1)} | {_fmt(acct.get('long_short_ratio'),3)} | "
-            f"{_fmt(pos.get('long_short_ratio'),3)} |"
+            f"{_fmt(flow_row.get('volume_delta'),1)} | {_fmt(acct.get('long_short_ratio'),3)} "
+            f"({_fmt((acct.get('metadata') or {}).get('long_short_ratio_change'),3)}) | "
+            f"{_fmt(pos.get('long_short_ratio'),3)} ({_fmt((pos.get('metadata') or {}).get('long_short_ratio_change'),3)}) |"
         )
 
     signal_lines = []
@@ -204,7 +205,10 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         signal_lines = ["| — | 暂无新触发 | — | — | — | — | — |"]
 
     next_funding = funding.get("next_funding_time")
+    next_funding_display = _dt(next_funding).astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8") if next_funding else "—"
     funding_rate = funding.get("funding_rate")
+    funding_rate_pct = float(funding_rate) * 100 if funding_rate is not None else None
+    change_24h_text = f"{price_change_24h:+.2f}%" if price_change_24h is not None else "历史不足"
     report_time = now.astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8")
     collected_local = collected_at.astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8")
     freshness_label = "新鲜" if fresh else "过期/时钟异常"
@@ -261,7 +265,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ## 衍生品资金行为（Binance）
 
-| 窗口 | OI名义价值(USD) | OI变化 | 主动买卖量差(SOL) | Top Trader账户多空比 | Top Trader持仓多空比 |
+| 窗口 | OI名义价值(USD) | OI变化 | 主动买卖量差(SOL) | Top Trader账户多空比（变化） | Top Trader持仓多空比（变化） |
 |---|---:|---:|---:|---:|---:|
 {chr(10).join(deriv_lines)}
 
@@ -277,8 +281,8 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 | 买盘前20档名义深度 | {_fmt(bid_depth,0)} USD |
 | 卖盘前20档名义深度 | {_fmt(ask_depth,0)} USD |
 | 深度不平衡（正值偏买） | {_fmt(depth_imbalance,4)} |
-| 当前资金费率 | {_fmt(funding_rate,6,'%')} |
-| 下次资金费结算 | {next_funding or "—"} |
+| 当前资金费率 | {_fmt(funding_rate_pct,6,'%')} |
+| 下次资金费结算 | {next_funding_display} |
 
 ## 交易指令（RSI趋势策略）
 
