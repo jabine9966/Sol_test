@@ -11,7 +11,7 @@ WINDOWS = {"5m": 1, "15m": 3, "30m": 6, "1h": 12, "2h": 24, "4h": 48, "8h": 96}
 FILES = (
     "klines.json", "open_interest.json", "taker_flow.json",
     "top_trader_accounts.json", "top_trader_positions.json",
-    "orderbook.json", "mark_premium_funding.json",
+    "global_account_ratio.json", "orderbook.json", "mark_premium_funding.json",
 )
 
 
@@ -55,7 +55,12 @@ def load_bundle(snapshot_dir: str | Path) -> dict[str, Any]:
     failed = [name for name in required if datasets[name].get("status") != "ok"]
     if failed:
         raise ValueError("manifest datasets are not healthy: " + ", ".join(sorted(failed)))
-    files = {name: _read(root / name) for name in FILES}
+    files = {name: _read(root / name) for name in FILES if (root / name).is_file()}
+    for name in required:
+        if name + ".json" not in files:
+            raise ValueError(f"manifest dataset {name} is missing its snapshot file")
+    if datasets.get("global_account_ratio", {}).get("status") == "ok" and "global_account_ratio.json" not in files:
+        raise ValueError("manifest global_account_ratio dataset is missing its snapshot file")
     collected = datetime.fromisoformat(manifest["collected_at"].replace("Z", "+00:00"))
     if collected.tzinfo is None:
         raise ValueError("manifest collected_at must include a timezone")
@@ -154,6 +159,29 @@ def build_market_payload(bundle: dict, symbol: str = "SOLUSDT") -> dict:
                     "baseline_at": _iso_ms(baseline["timestamp"]),
                     "long_ratio_change": long_ratio - float(baseline["longAccount"]),
                     "long_short_ratio_change": float(current["longShortRatio"]) - float(baseline["longShortRatio"]),
+                },
+            })
+
+    if "global_account_ratio.json" in files:
+        rows = _series(bundle, "global_account_ratio.json")
+        if len(rows) < 97:
+            raise ValueError("global_account_ratio history must contain at least 97 five-minute records")
+        for interval, bars in WINDOWS.items():
+            current = rows[-1]
+            baseline = rows[-(bars + 1)]
+            long_ratio = float(current["longAccount"])
+            short_ratio = float(current["shortAccount"])
+            long_short_ratio = float(current["longShortRatio"])
+            structures.append({
+                "source": "binance", "exchange": "binance", "symbol": symbol,
+                "structure_type": "account_ratio", "trader_group": "all_accounts",
+                "long_ratio": long_ratio, "short_ratio": short_ratio,
+                "long_short_ratio": long_short_ratio, "interval": interval,
+                "captured_at": _iso_ms(current["timestamp"]),
+                "metadata": {
+                    "baseline_at": _iso_ms(baseline["timestamp"]),
+                    "long_ratio_change": long_ratio - float(baseline["longAccount"]),
+                    "long_short_ratio_change": long_short_ratio - float(baseline["longShortRatio"]),
                 },
             })
 
