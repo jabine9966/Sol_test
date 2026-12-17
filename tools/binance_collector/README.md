@@ -7,7 +7,7 @@ Standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to clon
 - Writes latest snapshots to `data/binance/latest/`.
 - Keeps a rolling maximum of 8 days of local JSONL history under `var/history/` (not committed).
 - Does not generate trading signals, edit strategies, or change GitHub Actions.
-- Collects every 5 minutes and publishes only the latest snapshot set to `main` every 15 minutes (at Beijing-time minute 00/15/30/45).
+- Collects and publishes the latest snapshot set to `main` every 5 minutes, completing before the light-server GitHub Actions trigger (Beijing time 04/19/34/49). One commit per successful cycle.
 
 ## Requirements
 - Linux, Python 3.10+
@@ -35,7 +35,7 @@ After manual collection and upload both succeed:
 ```bash
 bash setup_scheduler.sh
 ```
-This installs one cron task every 5 minutes. Collection happens every 5 minutes; GitHub publication happens only at Beijing-time minute 00/15/30/45, leaving about four minutes before the light-server trigger at 04/19/34/49. It does not change the separate light-server trigger. Set the Linux host timezone to Asia/Shanghai if the schedule is expected to align with Beijing time.
+This installs one cron task every 5 minutes. Collection and GitHub publication both happen every 5 minutes, completing well before the light-server trigger at Beijing-time 04/19/34/49. It does not change the separate light-server trigger. Set the Linux host timezone to Asia/Shanghai if the schedule is expected to align with Beijing time.
 
 ## Data retention
 - GitHub: latest snapshot set only; files are replaced on each successful collection.
