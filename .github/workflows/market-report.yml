@@ -37,7 +37,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          WHALE_DATA_GATEWAY_URL: ${{ secrets.WHALE_DATA_GATEWAY_URL }}
+          WHALE_DATA_GATEWAY_URL: https://sol-test-whale-gateway.jabine9966.workers.dev
           WHALE_DATA_GATEWAY_TOKEN: ${{ secrets.WHALE_DATA_GATEWAY_TOKEN }}
         run: |
           python scripts/run_market_pipeline.py \
