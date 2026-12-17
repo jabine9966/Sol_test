@@ -83,6 +83,12 @@ class QwenPawSnapshotTests(unittest.TestCase):
             self.assertEqual(len(payload["market_structure"]), 21)
             all_accounts = next(x for x in payload["market_structure"] if x["trader_group"] == "all_accounts" and x["interval"] == "8h")
             self.assertAlmostEqual(all_accounts["long_ratio"], 0.72)
+            self.assertAlmostEqual(payload["open_interest"][0]["metadata"]["baseline_oi_usd"], 100000)
+            self.assertAlmostEqual(payload["open_interest"][0]["oi_change_usd"], 30000)
+            self.assertAlmostEqual(payload["open_interest"][0]["oi_usd"], 130000)
+            account_row = next(x for x in payload["market_structure"] if x["trader_group"] == "top_trader" and x["structure_type"] == "account_ratio" and x["interval"] == "15m")
+            self.assertAlmostEqual(account_row["metadata"]["baseline_long_ratio"], 0.6)
+            self.assertAlmostEqual(account_row["metadata"]["baseline_short_ratio"], 0.4)
             self.assertAlmostEqual(payload["taker_flow"][0]["volume_delta"], 4.0)
 
     def test_incomplete_manifest_is_rejected(self):
