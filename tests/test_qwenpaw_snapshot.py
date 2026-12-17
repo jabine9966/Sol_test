@@ -22,6 +22,7 @@ class QwenPawSnapshotTests(unittest.TestCase):
                 "taker_flow.json": {"data": []},
                 "top_trader_accounts.json": {"data": []},
                 "top_trader_positions.json": {"data": []},
+                "global_account_ratio.json": {"data": []},
                 "orderbook.json": {"data": {"bids": [["99", "10"]], "asks": [["100", "10"]]}},
                 "mark_premium_funding.json": {"data": {"premium_index": {
                     "lastFundingRate": "0.0001", "time": as_of_ms, "nextFundingTime": as_of_ms + 8 * 3600000
@@ -58,13 +59,17 @@ class QwenPawSnapshotTests(unittest.TestCase):
                         "symbol": "SOLUSDT", "longAccount": "0.6", "shortAccount": "0.4",
                         "longShortRatio": "1.5", "timestamp": ts
                     })
+                files["global_account_ratio.json"]["data"].append({
+                    "symbol": "SOLUSDT", "longAccount": "0.72", "shortAccount": "0.28",
+                    "longShortRatio": str(0.72 / 0.28), "timestamp": ts
+                })
 
             for name, wrapper in files.items():
                 wrapper.update({"schema_version": 1, "symbol": "SOLUSDT", "collected_at": collected, "source": "Binance USD-M Futures"})
                 self._write(root, name, wrapper)
             datasets = {name: {"status": "ok"} for name in (
                 "klines", "open_interest", "taker_flow", "top_trader_accounts",
-                "top_trader_positions", "orderbook", "mark_premium_funding"
+                "top_trader_positions", "global_account_ratio", "orderbook", "mark_premium_funding"
             )}
             self._write(root, "manifest.json", {
                 "schema_version": 1, "status": "completed", "symbol": "SOLUSDT",
@@ -75,7 +80,9 @@ class QwenPawSnapshotTests(unittest.TestCase):
             payload = build_market_payload(bundle)
             self.assertEqual(len(payload["candles"]["15m"]), 40)
             self.assertEqual(payload["open_interest"][-1]["interval"], "8h")
-            self.assertEqual(len(payload["market_structure"]), 14)
+            self.assertEqual(len(payload["market_structure"]), 21)
+            all_accounts = next(x for x in payload["market_structure"] if x["trader_group"] == "all_accounts" and x["interval"] == "8h")
+            self.assertAlmostEqual(all_accounts["long_ratio"], 0.72)
             self.assertAlmostEqual(payload["taker_flow"][0]["volume_delta"], 4.0)
 
     def test_incomplete_manifest_is_rejected(self):
