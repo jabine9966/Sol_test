@@ -99,8 +99,16 @@ def collect():
     cutoff = datetime.now(timezone.utc) - timedelta(days=HISTORY_DAYS)
     for name, item in datasets.items():
         if item["status"] != "ok": continue
+        # Rolling historical endpoints are already included in latest snapshots.
+        # Append only point-in-time observations to avoid duplicating hundreds of rows every 5 minutes.
+        if name == "open_interest":
+            history_data = item["data"].get("current")
+        elif name in ("orderbook", "mark_premium_funding"):
+            history_data = item["data"]
+        else:
+            continue
         path = HISTORY / f"{name}.jsonl"
-        record = {"collected_at":item["collected_at"],"symbol":SYMBOL,"data":item["data"]}
+        record = {"collected_at":item["collected_at"],"symbol":SYMBOL,"data":history_data}
         with path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(record, separators=(",",":"), ensure_ascii=False) + "\n")
         prune_jsonl(path, cutoff)
