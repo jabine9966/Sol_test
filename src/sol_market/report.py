@@ -285,7 +285,11 @@ def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[st
 
 
 def _build_whale_aggregate(records: list[dict], oi_rows: list[dict]) -> list[str]:
-    """Summarize qualifying whale positions and compare only exchange-matched OI."""
+    """Summarize qualifying whale positions and compare only exchange-matched OI.
+
+    OI is single-sided market open interest; long and short whale notionals are
+    compared independently rather than added together.
+    """
     if not records:
         return ["当前没有可聚合的合格巨鲸仓位。"]
     totals = {}
