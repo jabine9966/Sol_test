@@ -1,6 +1,7 @@
 """Deterministic multi-timeframe SOL report renderer and Supabase report writer."""
 from __future__ import annotations
 
+import csv
 import html
 import json
 from datetime import datetime, timezone, timedelta
@@ -118,7 +119,199 @@ def _candidate_levels(candles: list[dict], current_price: float, lookback: int) 
     }
 
 
-def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict) -> tuple[str, dict, dict, list[dict]]:
+
+
+SIGNAL_FIELDS = [
+    "signal_id", "created_at", "signal_source", "validation_source", "inst_id",
+    "direction", "entry_price", "tp_price", "sl_price", "entry_deadline",
+    "entry_status", "entry_triggered_at", "entry_trigger_price", "result_deadline",
+    "tp_status", "tp_triggered_at", "sl_status", "sl_triggered_at",
+    "final_status", "last_checked_at", "data_status", "analysis_summary",
+    "smart_money_bias", "whale_bias", "technical_confluence", "risk_review",
+]
+
+
+def _load_probability_stats(root: Path) -> dict | None:
+    path = root / "data" / "statistics.json"
+    if not path.is_file():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _append_signal_records(root: Path, signals: list[dict]) -> int:
+    if not signals:
+        return 0
+    path = root / "data" / "signals.csv"
+    if not path.is_file():
+        raise RuntimeError("data/signals.csv is missing; refusing to discard generated signals")
+    with path.open("r", newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != SIGNAL_FIELDS:
+            raise RuntimeError("data/signals.csv schema does not match the original 26-column contract")
+        rows = list(reader)
+    existing = {row.get("signal_id", "") for row in rows}
+    appended = 0
+    for signal in signals:
+        triggered = _dt(signal["triggered_at"])
+        side = str(signal["direction"]).upper()
+        side_code = "L" if side == "LONG" else "S"
+        signal_id = f"SOLUSDT-{side_code}-{triggered.strftime('%Y%m%dT%H%M%SZ')}-{signal['timeframe']}-{int(signal['rsi_threshold'])}"
+        if signal_id in existing:
+            continue
+        row = {field: "" for field in SIGNAL_FIELDS}
+        row.update({
+            "signal_id": signal_id, "created_at": signal["triggered_at"],
+            "signal_source": "SOLUSDT RSI14 market report", "validation_source": "OKX",
+            "inst_id": "SOL-USDT-SWAP", "direction": side,
+            "entry_price": f"{float(signal['entry_reference']):.2f}",
+            "tp_price": f"{float(signal['take_profit']):.2f}",
+            "sl_price": f"{float(signal['stop_loss']):.2f}",
+            "entry_deadline": signal["entry_expires_at"],
+            "entry_status": "PENDING", "final_status": "PENDING", "data_status": "PENDING",
+            "analysis_summary": (
+                f"RSI14 {signal['timeframe']} {side} threshold {signal['rsi_threshold']:.0f}; "
+                f"RSI {signal['rsi_previous']:.2f}->{signal['rsi_current']:.2f}; "
+                "limit entry at trigger-candle midpoint."
+            ),
+            "smart_money_bias": "见本轮报告市场结构；来源独立标注。",
+            "whale_bias": "见本轮报告巨鲸模块；缺失时不推断方向。",
+            "technical_confluence": "RSI14 threshold crossover; see report multi-timeframe structure.",
+            "risk_review": "LIMIT midpoint; TP +1.2%; SL -2.5%; strategy entry validity 1h and outcome horizon 4h. Legacy validator remains unchanged: OKX 1m price-touch proxy.",
+        })
+        rows.append(row)
+        existing.add(signal_id)
+        appended += 1
+    if appended:
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=SIGNAL_FIELDS, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+    return appended
+
+
+def _select_all(db: SupabaseRest, table: str, params: dict, page_size: int = 1000) -> list[dict]:
+    rows: list[dict] = []
+    for offset in range(0, 5000, page_size):
+        query = dict(params)
+        query["limit"] = str(page_size)
+        query["offset"] = str(offset)
+        page = db.select(table, query)
+        rows.extend(page)
+        if len(page) < page_size:
+            break
+    return rows
+
+
+def _load_whale_history(db: SupabaseRest, now: datetime) -> tuple[list[dict], list[dict]]:
+    since = (now - timedelta(hours=8, minutes=30)).isoformat()
+    snapshots = _select_all(db, "whale_position_snapshots", {
+        "select": "whale_account_id,exchange,symbol,position_side,position_size,mark_price,notional_usd,leverage,unrealized_pnl,captured_at,metadata",
+        "symbol": "eq.SOLUSDT", "captured_at": f"gte.{since}", "order": "captured_at.desc",
+    })
+    accounts = _select_all(db, "whale_accounts", {
+        "select": "id,exchange,account_key,account_label", "is_tracked": "eq.true", "order": "id.asc",
+    }, page_size=500)
+    return snapshots, accounts
+
+
+def _build_whale_report(snapshots: list[dict], accounts: list[dict]) -> tuple[str, list[str], list[dict]]:
+    account_map = {int(row["id"]): row for row in accounts if row.get("id") is not None}
+    grouped: dict[tuple[int, str, str], list[dict]] = {}
+    for row in snapshots:
+        try:
+            account_id = int(row["whale_account_id"])
+            side = str(row["position_side"]).upper()
+            if side in {"LONG", "SHORT"} and row.get("symbol") == "SOLUSDT":
+                grouped.setdefault((account_id, str(row["exchange"]).lower(), side), []).append(row)
+        except (KeyError, TypeError, ValueError):
+            continue
+    current_positions = []
+    for (account_id, exchange, side), history in grouped.items():
+        history.sort(key=lambda x: _dt(x["captured_at"]))
+        current = history[-1]
+        if float(current.get("notional_usd") or 0) > 500000:
+            current_positions.append((account_id, exchange, side, current, history))
+    current_positions.sort(key=lambda x: float(x[3].get("notional_usd") or 0), reverse=True)
+    lines, records = [], []
+    periods = (("15m", timedelta(minutes=15), timedelta(minutes=20)),
+               ("2h", timedelta(hours=2), timedelta(minutes=45)),
+               ("4h", timedelta(hours=4), timedelta(minutes=45)),
+               ("8h", timedelta(hours=8), timedelta(minutes=60)))
+    for account_id, exchange, side, current, history in current_positions:
+        account = account_map.get(account_id, {})
+        key = str(account.get("account_key") or account.get("account_label") or account_id)
+        label = str(account.get("account_label") or key)
+        metadata = current.get("metadata") if isinstance(current.get("metadata"), dict) else {}
+        url = metadata.get("account_url")
+        account_label = f"[{label}]({url})" if url else label
+        values = {}
+        current_time = _dt(current["captured_at"])
+        for period, delta, tolerance in periods:
+            target = current_time - delta
+            candidates = [x for x in history if _dt(x["captured_at"]) <= target]
+            baseline = max(candidates, key=lambda x: _dt(x["captured_at"])) if candidates else None
+            if baseline is None or target - _dt(baseline["captured_at"]) > tolerance:
+                values[period] = "历史基准不足"
+            else:
+                size_delta = abs(float(current.get("position_size") or 0)) - abs(float(baseline.get("position_size") or 0))
+                notional_delta = float(current.get("notional_usd") or 0) - float(baseline.get("notional_usd") or 0)
+                values[period] = f"{size_delta:+,.2f} SOL / {notional_delta:+,.0f} USD"
+        event = metadata.get("last_event") or "无事件标签"
+        notional = float(current.get("notional_usd") or 0)
+        lines.append(
+            f"| {exchange} | {account_label} | {side} | {notional:,.0f} | {_fmt(current.get('leverage'), 2, 'x')} | "
+            f"{_fmt(current.get('unrealized_pnl'), 0)} | {values['15m']} | {values['2h']} | {values['4h']} | {values['8h']} | {event} |"
+        )
+        records.append({"exchange": exchange, "account_key": key, "direction": side, "notional_usd": notional,
+                        "position_size": current.get("position_size"), "leverage": current.get("leverage"),
+                        "unrealized_pnl": current.get("unrealized_pnl"), "captured_at": current.get("captured_at"),
+                        "period_changes": values, "last_event": event})
+    if not lines:
+        lines = ["| — | — | — | — | — | — | — | — | — | — | 当前没有可验证的合格仓位快照 |"]
+        summary = "最近8小时没有可验证的单仓名义价值严格大于500,000 USDT的当前仓位快照。"
+    else:
+        longs = sum(x["direction"] == "LONG" for x in records)
+        shorts = sum(x["direction"] == "SHORT" for x in records)
+        latest = max(_dt(x["captured_at"]) for x in records).isoformat()
+        summary = f"当前合格仓位 {len(records)} 个：多头 {longs} 个、空头 {shorts} 个；最近快照时间 {latest}。"
+    return summary, lines, records
+
+
+def _probability_report(stats: dict | None, now: datetime) -> str:
+    if not stats:
+        return "未找到原有 data/statistics.json；统计文件尚未恢复或读取失败。"
+    generated = stats.get("generated_at")
+    age_text = "更新时间未知"
+    if generated:
+        age = max(0.0, (now - _dt(generated)).total_seconds() / 3600)
+        age_text = f"统计更新时间：{_dt(generated).astimezone(UTC8).strftime('%Y-%m-%d %H:%M:%S UTC+8')}（距今 {age:.1f} 小时）"
+    entry, post = stats.get("entry") or {}, stats.get("post_entry") or {}
+    def pct(value):
+        return _fmt(float(value) * 100, 2, "%") if value is not None else "—"
+    lines = [
+        age_text, f"验证来源：{stats.get('validation_source', '—')}；合约：{stats.get('instrument', '—')}",
+        f"方法：{stats.get('methodology', '—')}", "",
+        "| 统计项目 | 样本数 | 结果 | 概率 |", "|---|---:|---:|---:|",
+        f"| 入场价触及 | {entry.get('evaluated', '—')} | 触及 {entry.get('price_touched', '—')} / 过期 {entry.get('expired', '—')} | {pct(entry.get('touch_probability'))} |",
+        f"| 入场后止盈触及 | {post.get('evaluated', '—')} | TP {post.get('win', '—')} / SL {post.get('loss', '—')} | {pct(post.get('tp_probability'))} |",
+        f"| 入场后止损触及 | {post.get('evaluated', '—')} | SL {post.get('loss', '—')} | {pct(post.get('sl_probability'))} |",
+        f"| 评估期内TP/SL均未触及 | {post.get('evaluated', '—')} | {post.get('expired_tp_sl', '—')} | {pct(post.get('no_touch_probability'))} |",
+        f"| 双触及/无法判定 | {post.get('ambiguous', '—')} | 同一分钟TP与SL均触及 | — |", "",
+        "| 方向 | 总信号 | 入场已评估 | 入场触及率 | 入场后评估 | TP触及概率 |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for direction in ("LONG", "SHORT"):
+        row = (stats.get("direction") or {}).get(direction) or {}
+        lines.append(f"| {direction} | {row.get('total', '—')} | {row.get('entry_evaluated', '—')} | {pct(row.get('entry_touch_probability'))} | {row.get('post_entry_evaluated', '—')} | {pct(row.get('tp_probability'))} |")
+    lines.extend(["", "注意：这是OKX 1m K线价格触及代理统计，不是Binance真实成交记录或账户盈亏。"])
+    return "\n".join(lines)
+
+
+def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict, whale_snapshots: list[dict] | None = None, whale_accounts: list[dict] | None = None, probability_stats: dict | None = None, signals_appended: int = 0) -> tuple[str, dict, dict, list[dict]]:
     manifest = bundle["manifest"]
     raw = bundle["files"]
     payload = build_market_payload(bundle, settings.symbol)
@@ -145,7 +338,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     oi = {x["interval"]: x for x in payload["open_interest"]}
     flow = {x["interval"]: x for x in payload["taker_flow"]}
     structures = {
-        (x["structure_type"], x["interval"]): x
+        (x["structure_type"], x.get("trader_group", "top_trader"), x["interval"]): x
         for x in payload["market_structure"]
     }
     funding = payload["funding"][0] if payload["funding"] else {}
@@ -223,11 +416,18 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
     # Market-structure source contract currently contains Top Trader aggregates only.
     # Do not relabel them as all-market account ratios.
-    structure_lines = []
+    all_account_lines = []
+    top_trader_lines = []
     for tf in STRUCTURE_WINDOWS:
-        acct = structures.get(("account_ratio", tf), {})
-        pos = structures.get(("position_ratio", tf), {})
-        structure_lines.append(
+        all_accounts = structures.get(("account_ratio", "all_accounts", tf), {})
+        all_account_lines.append(
+            f"| {tf} | {_fmt(all_accounts.get('long_ratio') * 100 if all_accounts.get('long_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(all_accounts.get('short_ratio') * 100 if all_accounts.get('short_ratio') is not None else None, 2, '%')} | "
+            f"{_fmt(all_accounts.get('long_short_ratio'), 3)} | {_fmt((all_accounts.get('metadata') or {}).get('long_short_ratio_change'), 3)} |"
+        )
+        acct = structures.get(("account_ratio", "top_trader", tf), {})
+        pos = structures.get(("position_ratio", "top_trader", tf), {})
+        top_trader_lines.append(
             f"| {tf} | {_fmt(acct.get('long_ratio') * 100 if acct.get('long_ratio') is not None else None, 2, '%')} | "
             f"{_fmt(acct.get('short_ratio') * 100 if acct.get('short_ratio') is not None else None, 2, '%')} | "
             f"{_fmt(acct.get('long_short_ratio'), 3)} ({_fmt((acct.get('metadata') or {}).get('long_short_ratio_change'), 3)}) | "
@@ -282,28 +482,40 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     collected_local = collected_at.astimezone(UTC8).strftime("%Y-%m-%d %H:%M:%S UTC+8")
     freshness_label = "新鲜" if fresh else "过期/时钟异常"
     datasets = manifest.get("datasets", {})
-    all_datasets_ok = all(x.get("status") == "ok" for x in datasets.values()) and len(datasets) == 7
+    all_datasets_ok = all(x.get("status") == "ok" for x in datasets.values()) and len(datasets) == 8
     market_run = next(
         (x for x in ingestion_result.get("ingestions", []) if x.get("source") == "binance_qwenpaw"),
         {},
     )
-    whale_run = next(
+    whale_attempt = next(
         (x for x in ingestion_result.get("ingestions", []) if x.get("source") in {"whale_gateway", "traderspy"}),
         None,
     )
+    whale_run = whale_attempt if whale_attempt and whale_attempt.get("status") == "success" else None
+    whale_text, whale_lines, whale_records = _build_whale_report(whale_snapshots or [], whale_accounts or [])
+    if whale_run:
+        whale_text = f"本次TraderSpy巨鲸扫描成功，收到 {whale_run.get('records_received', 0)} 条合格持仓记录；{whale_text}"
+    elif whale_attempt:
+        whale_text = f"本次TraderSpy扫描状态：{whale_attempt.get('status', 'unknown')}；{whale_attempt.get('reason') or whale_attempt.get('error') or ''} {whale_text}"
+    probability_text = _probability_report(probability_stats, now)
+    all_account_data = [x for x in payload["market_structure"] if x.get("trader_group") == "all_accounts"]
     quality = {
         "manifest_status": manifest.get("status"),
         "snapshot_collected_at": manifest.get("collected_at"),
         "snapshot_age_minutes": round(age_minutes, 2),
         "freshness": freshness_label,
         "closed_candles": {tf: len(candle_rows[tf]) for tf in TIMEFRAMES},
-        "all_seven_datasets_ok": all_datasets_ok,
+        "all_eight_datasets_ok": all_datasets_ok,
+        "dataset_groups_present": len(datasets),
         "open_candles_excluded": True,
         "liquidation_data_available": False,
-        "whale_account_data_available": bool(whale_run),
+        "whale_account_data_available": bool(whale_records),
         "whale_scan_included_in_this_run": bool(whale_run),
-        "all_market_account_ratio_available": False,
-        "top_trader_account_and_position_ratios_available": bool(structures),
+        "whale_scan_status": whale_attempt.get("status") if whale_attempt else "not_run",
+        "whale_qualified_positions_in_latest_history": len(whale_records),
+        "whale_history_rows_8h": len(whale_snapshots or []),
+        "all_market_account_ratio_available": bool(all_account_data),
+        "top_trader_account_and_position_ratios_available": any(x.get("trader_group") == "top_trader" for x in payload["market_structure"]),
     }
     trade_decision = {
         "status": decision_status,
@@ -316,16 +528,16 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         "risk_reward_ratio": round(1.2 / 2.5, 3),
         "entry_validity_hours": 1,
         "outcome_validity_hours": 4,
-        "historical_probability": None,
-        "probability_note": "不改动原有概率统计机制；当前报告未取得可验证的历史信号结果统计值，不显示虚构胜率。",
+        "historical_probability": (probability_stats or {}).get("post_entry"),
+        "probability_note": "读取原有 data/statistics.json；原有 OKX 1m 验证脚本、CSV字段、状态机和统计公式未改动。",
     }
     structure_json = {
         "timeframes": features,
         "derivatives": {
             "open_interest": payload["open_interest"],
             "taker_flow": payload["taker_flow"],
-            "top_trader_ratios": payload["market_structure"],
-            "all_market_account_ratio": None,
+            "top_trader_ratios": [x for x in payload["market_structure"] if x.get("trader_group") == "top_trader"],
+            "all_market_account_ratio": all_account_data,
         },
         "orderbook": {
             "best_bid": best_bid, "best_ask": best_ask, "spread": spread,
@@ -335,12 +547,6 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
         "funding": funding,
     }
 
-    whale_text = (
-        f"本次运行包含巨鲸数据接入（{whale_run.get('records_received', '—')}条合格持仓记录）；"
-        "逐账户明细与成交记录仍以数据源实际返回内容为准。"
-        if whale_run else
-        "本次报告任务没有执行TraderSpy个体巨鲸扫描，因此当前报告不提供巨鲸地址、方向、名义价值、杠杆、未实现盈亏及周期内实际成交明细。"
-    )
     report = f'''# SOLUSDT 永续合约综合市场报告
 
 > 报告时间：{report_time}  
@@ -397,23 +603,29 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ### Binance全市场账户多空比
 
-**当前数据未接入。** 现有快照只包含Top Trader账户与持仓比例，不能用Top Trader数据代替全市场账户数据。
+| 周期 | 多头账户占比 | 空头账户占比 | 账户多空比 | 账户多空比变化 |
+|---|---:|---:|---:|---:|
+{chr(10).join(all_account_lines)}
+
+说明：数据来自Binance globalLongShortAccountRatio，代表全市场账户比例，不是持仓数量比例。
 
 ### Binance Top Trader账户与持仓多空比
 
 | 周期 | 多头账户占比 | 空头账户占比 | 账户多空比（变化） | 多头持仓占比 | 空头持仓占比 | 持仓多空比（变化） |
 |---|---:|---:|---:|---:|---:|---:|
-{chr(10).join(structure_lines)}
+{chr(10).join(top_trader_lines)}
 
 ## 4. 巨鲸持仓监测
 
 筛选标准：单个SOL永续仓位名义价值严格大于500,000 USDT，多空分开统计；覆盖Binance、Hyperliquid、Bybit、OKX。
 
-| 交易所 | Wallet地址/账户标识 | 方向 | 名义价值(USD) | 杠杆 | 未实现盈亏(USD) | 周期内仓位变化 | 实际成交明细 |
-|---|---|---|---:|---:|---:|---|---|
-| — | — | — | — | — | — | {whale_text} | 当前报告未取得逐账户成交记录 |
+| 交易所 | Wallet地址/账户标识 | 方向 | 名义价值(USD) | 杠杆 | 未实现盈亏(USD) | 15m仓位净变化 | 2h仓位净变化 | 4h仓位净变化 | 8h仓位净变化 | TraderSpy最近事件 |
+|---|---|---|---:|---:|---:|---|---|---|---|---|
+{chr(10).join(whale_lines)}
 
-本次未执行TraderSpy巨鲸扫描时，上表保持缺失状态；不会用Top Trader聚合比例替代个体巨鲸地址或实际成交明细。
+{whale_text}
+
+说明：各周期仓位数量净变化由当前快照与该周期前最近一条快照计算；名义价值变化同时受价格变动影响。TraderSpy当前持仓接口返回的是仓位快照和事件标签，不是逐笔成交回报，因此这里不会把仓位净变化伪称为实际成交明细。
 
 ## 5. 关键价格区域
 
@@ -426,7 +638,9 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 ## 6. 历史概率统计
 
-本模块保留原有GitHub概率统计机制，不在本次报告程序修正中改动其计算或数据流程。当前报告没有取得可验证的信号生命周期与结果统计值，因此不展示胜率或预测概率；不会用技术指标分数替代真实历史统计。
+{probability_text}
+
+本报告只读取原有统计结果，不重新计算、不覆盖统计文件，也不修改原有验证算法。
 
 ## 7. 正式交易指令（RSI趋势策略）
 
@@ -438,22 +652,24 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 { "⚠️ 当前快照已过期或时钟异常，所有新开仓指令均被阻断。" if not fresh else "未触发信号时保持观望，不强制生成交易指令。" }
 
+本轮新增写入原有概率统计CSV：{signals_appended} 条。
+
 ## 8. 数据质量审计
 
 | 审计项目 | 状态 / 结果 |
 |---|---|
 | 交易标的 | {manifest.get("symbol")} |
 | QwenPaw manifest | {manifest.get("status")} |
-| 七类数据集 | {"全部通过" if all_datasets_ok else "存在异常"} |
+| 八类数据集 | {len(datasets)}/8（{"全部通过" if all_datasets_ok else "尚未全部接入/通过"}） |
 | 快照采集时间 | {collected_local} |
 | 快照年龄 | {age_minutes:.1f} 分钟 |
 | 数据新鲜度 | {freshness_label}（新开仓信号要求不超过30分钟） |
 | 未收盘K线 | 已过滤 |
 | OI窗口 | 15m / 30m / 1h / 2h / 4h / 8h |
 | 主动买卖窗口 | 15m / 1h / 4h / 8h |
-| 全市场账户多空比 | 未接入 |
+| 全市场账户多空比 | {"已接入" if all_account_data else "未接入"} |
 | Top Trader账户/持仓比例 | 已接入 |
-| 个体巨鲸扫描 | {"本次任务已执行" if whale_run else "本次任务未执行"} |
+| 个体巨鲸扫描 | {whale_attempt.get("status", "本次任务未执行") if whale_attempt else "本次任务未执行"} |
 | 爆仓数据 | 当前快照未提供 |
 | Supabase本次市场入库 | {market_run.get("records_saved", 0)} 条 |
 | 任务编号 | {task_slot} |
@@ -471,10 +687,24 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 
 def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> dict:
-    bundle = load_bundle(settings.snapshot_dir)
-    markdown, quality, payload, signals = _build_report(settings, task_slot, ingestion_result, bundle)
     root = Path(__file__).resolve().parents[2]
+    db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
+    now = datetime.now(timezone.utc)
+    whale_snapshots, whale_accounts = _load_whale_history(db, now)
+    probability_stats = _load_probability_stats(root)
+    bundle = load_bundle(settings.snapshot_dir)
+    markdown, quality, payload, signals = _build_report(
+        settings, task_slot, ingestion_result, bundle,
+        whale_snapshots=whale_snapshots, whale_accounts=whale_accounts,
+        probability_stats=probability_stats,
+    )
+    signals_appended = _append_signal_records(root, signals)
+    markdown = markdown.replace(
+        "本轮新增写入原有概率统计CSV：0 条。",
+        f"本轮新增写入原有概率统计CSV：{signals_appended} 条。",
+    )
     (root / "README.md").write_text(markdown, encoding="utf-8")
+
     market_payload = build_market_payload(bundle, settings.symbol)
     candle_rows = market_payload["candles"]["15m"]
     from sol_market.indicators import rsi
@@ -482,7 +712,6 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
     oi_history = bundle["files"]["open_interest.json"]["data"]["history_5m"]
     _svg_chart(candle_rows, rsi(closes, 14), oi_history, root / "reports" / "sol_market_dashboard.svg")
 
-    db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
     market_run = next(
         (x for x in ingestion_result.get("ingestions", []) if x.get("source") == "binance_qwenpaw"),
         {},
@@ -495,13 +724,11 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
         "whale_summary": payload["whale_summary"],
         "market_structure": payload["market_structure"],
         "key_levels": payload["key_levels"],
-        "trade_decision": payload["trade_decision"],
+        "trade_decision": payload["trade_decision"] | {"signals_appended_to_probability_csv": signals_appended},
         "data_quality": quality,
         "source_snapshot": {
-            "provider": "QwenPaw",
-            "manifest": bundle["manifest"],
-            "snapshot_directory": "data/binance/latest",
-            "task_slot": task_slot,
+            "provider": "QwenPaw", "manifest": bundle["manifest"],
+            "snapshot_directory": "data/binance/latest", "task_slot": task_slot,
         },
     }
     saved = db.insert("market_reports", [row])
@@ -509,8 +736,9 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
         "report_saved": bool(saved),
         "report_id": saved[0].get("id") if saved else None,
         "signals_generated": len(signals),
+        "signals_appended": signals_appended,
         "data_freshness": quality["freshness"],
         "snapshot_age_minutes": quality["snapshot_age_minutes"],
-        "readme": "README.md",
-        "chart": "reports/sol_market_dashboard.svg",
+        "whale_positions_in_history": len(whale_snapshots),
+        "readme": "README.md", "chart": "reports/sol_market_dashboard.svg",
     }
