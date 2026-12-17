@@ -111,3 +111,14 @@ class WhaleDataGateway:
                 normalized.append(p)
         data["positions"] = normalized
         return data
+
+    def closed_positions(self, since: str, offset: int = 0) -> dict:
+        data = self.http.get(self.endpoint.rsplit("/whales", 1)[0] + "/closed-whales", {
+            "since": since, "offset": str(offset), "min_notional_usd": "500000",
+            "exchanges": "binance,hyperliquid,bybit,okx",
+        })
+        if not isinstance(data, dict) or not isinstance(data.get("positions"), list):
+            raise ValueError("closed-whale gateway response must contain a positions array")
+        if data.get("record_type") != "closed_position_record_not_individual_fills":
+            raise ValueError("closed-whale gateway returned an unexpected record type")
+        return data

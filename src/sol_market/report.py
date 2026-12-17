@@ -690,6 +690,36 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
     }, signals
 
 
+def _closed_positions_section(db: SupabaseRest, now: datetime) -> tuple[str, int]:
+    since = (now - timedelta(hours=8)).isoformat()
+    rows = _select_all(db, "whale_closed_positions", {
+        "select": "exchange,account_key,account_label,position_side,position_size,entry_price,close_price,leverage,realized_pnl,roi,notional_usd,closed_at,trader_url",
+        "closed_at": f"gte.{since}", "notional_usd": "gt.500000", "order": "closed_at.desc",
+    }, page_size=500)
+    lines = []
+    for row in rows:
+        account = row.get("account_label") or row.get("account_key") or "—"
+        if row.get("trader_url"):
+            account = f"[{account}]({row['trader_url']})"
+        lines.append(
+            f"| {row.get('exchange','—')} | {account} | {row.get('position_side','—')} | "
+            f"{_fmt(row.get('position_size'),2)} SOL | {_fmt(row.get('notional_usd'),0)} | "
+            f"{_fmt(row.get('entry_price'),3)} | {_fmt(row.get('close_price'),3)} | "
+            f"{_fmt(row.get('leverage'),1,'x')} | {_fmt(row.get('realized_pnl'),2)} | "
+            f"{_fmt(row.get('roi'),2,'%')} | {row.get('closed_at','—')} |"
+        )
+    if not lines:
+        lines = ["| — | — | — | — | — | — | — | — | — | — | 最近8小时没有可验证的合格平仓记录 |"]
+    section = (
+        "### 4.1 最近8小时已平仓巨鲸仓位记录（position级）\n\n"
+        "| 交易所 | 账户 | 方向 | 数量 | 名义价值(USD) | 开仓价 | 平仓价 | 杠杆 | 已实现盈亏(USD) | ROI | 平仓时间(UTC) |\n"
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|\n"
+        + "\n".join(lines)
+        + "\n\n说明：该表为TraderSpy已平仓position级记录，不是交易所逐笔fill明细；按单仓名义价值严格大于500,000 USDT筛选。"
+    )
+    return section, len(rows)
+
+
 def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> dict:
     root = Path(__file__).resolve().parents[2]
     db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
@@ -702,11 +732,24 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
         whale_snapshots=whale_snapshots, whale_accounts=whale_accounts,
         probability_stats=probability_stats,
     )
+    closed_section, closed_count = _closed_positions_section(db, now)
+    closed_attempt = next((x for x in ingestion_result.get("ingestions", []) if x.get("source") == "traderspy_closed_positions"), None)
+    quality["closed_whale_scan_status"] = closed_attempt.get("status") if closed_attempt else "not_run"
+    quality["closed_whale_positions_last_8h"] = closed_count
+    quality["closed_whale_pagination_incomplete"] = bool(closed_attempt and closed_attempt.get("pagination_incomplete"))
+    markdown = markdown.replace("## 5. 关键价格区域", closed_section + "\n\n## 5. 关键价格区域")
     signals_appended = _append_signal_records(root, signals)
     markdown = markdown.replace(
         "本轮新增写入原有概率统计CSV：0 条。",
         f"本轮新增写入原有概率统计CSV：{signals_appended} 条。",
     )
+    if closed_attempt:
+        audit_row = f"| 已平仓巨鲸记录同步 | {closed_attempt.get('status')}（保存 {closed_attempt.get('records_saved', 0)} 条；分页未完成：{closed_attempt.get('pagination_incomplete', False)}） |\\n"
+        marker = "| 个体巨鲸扫描 |"
+        pos = markdown.find(marker)
+        if pos >= 0:
+            end = markdown.find("\\n", pos)
+            markdown = markdown[:end+1] + audit_row + markdown[end+1:]
     (root / "README.md").write_text(markdown, encoding="utf-8")
 
     market_payload = build_market_payload(bundle, settings.symbol)

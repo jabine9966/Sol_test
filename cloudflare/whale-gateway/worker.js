@@ -88,18 +88,20 @@ export default {
         const since = sinceRaw ? Date.parse(sinceRaw) : Date.now() - 8 * 3600000;
         if (!Number.isFinite(since)) return json({ error: "invalid_since" }, 400);
         const minNotional = Number(url.searchParams.get("min_notional_usd") || "500000");
-        const first = await getPage("closed", 0);
+        const startOffset = Number(url.searchParams.get("offset") || "0");
+        if (!Number.isInteger(startOffset) || startOffset < 0 || startOffset > 1000000) return json({ error: "invalid_offset" }, 400);
+        const first = await getPage("closed", startOffset);
         let rows = Array.isArray(first.body.data) ? first.body.data : [];
         let pagination = first.body.pagination || {};
-        let rate = first.rate, pages = 1, nextOffset = 50;
+        let rate = first.rate, pages = 1, nextOffset = startOffset + 50;
         // Two pages/hour maximum: 48 calls/day, preserving a 60-call daily reserve
         // alongside the existing two-page/15m open-position scan.
         if (pagination.hasMore) {
           await pause(1200);
-          const second = await getPage("closed", 50);
+          const second = await getPage("closed", startOffset + 50);
           rows = rows.concat(Array.isArray(second.body.data) ? second.body.data : []);
           pagination = second.body.pagination || pagination;
-          rate = second.rate; pages++; nextOffset = 100;
+          rate = second.rate; pages++; nextOffset = startOffset + 100;
         }
         const asOf = new Date().toISOString();
         const eligible = rows.filter(p => {

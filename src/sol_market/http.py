@@ -57,7 +57,8 @@ class JsonHttpClient:
                             detail = str(parsed_error.get("message") or parsed_error.get("error") or "")
                     except Exception:
                         detail = raw_error.decode("utf-8", errors="replace").strip()
-                if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
+                quota_exhausted = exc.code == 429 and any(x in detail.lower() for x in ("daily_limit_reached", "traderspy_quota_exhausted", "quota_exhausted"))
+                if quota_exhausted or exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
                     suffix = f": {detail[:600]}" if detail else ""
                     raise RuntimeError(f"HTTP {exc.code} from {urllib.parse.urlsplit(url).netloc}{suffix}") from None
                 delay = self._retry_delay(exc.headers.get("Retry-After"), attempt)

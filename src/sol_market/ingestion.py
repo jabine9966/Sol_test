@@ -1,8 +1,9 @@
 """Normalize provider payloads and persist auditable SOL market snapshots."""
 from __future__ import annotations
 
+import hashlib
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sol_market.providers.qwenpaw import QwenPawSnapshotProvider
@@ -306,6 +307,118 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
         raise
 
 
+def ingest_closed_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
+    """Fetch up to two pages of newly closed qualifying positions once per hour."""
+    now = datetime.now(timezone.utc)
+    latest = db.select("data_ingestion_runs", {
+        "select": "started_at,status,metadata", "source": "eq.traderspy_closed_positions",
+        "order": "started_at.desc", "limit": "1",
+    })
+    previous = latest[0] if latest else {}
+    previous_started = previous.get("started_at")
+    previous_meta = previous.get("metadata") if isinstance(previous.get("metadata"), dict) else {}
+    if previous_started:
+        previous_dt = datetime.fromisoformat(previous_started.replace("Z", "+00:00"))
+        if previous_meta.get("quota_reserve_reached") and previous_dt.astimezone(timezone.utc).date() == now.date():
+            return {"source": "traderspy_closed_positions", "status": "skipped",
+                    "reason": "daily quota reserve reached; paused until next UTC day"}
+        age = (now - previous_dt).total_seconds()
+        if age < 3600:
+            return {"source": "traderspy_closed_positions", "status": "skipped",
+                    "reason": "hourly cadence guard",
+                    "next_scan_at": (previous_dt + timedelta(hours=1)).isoformat()}
+
+    if previous_meta.get("pagination_incomplete") and previous_meta.get("cursor_since"):
+        since = str(previous_meta["cursor_since"])
+        offset = int(previous_meta.get("next_offset") or 0)
+    else:
+        latest_closed = db.select("whale_closed_positions", {
+            "select": "closed_at", "order": "closed_at.desc", "limit": "1",
+        })
+        since = latest_closed[0]["closed_at"] if latest_closed else (now - timedelta(hours=8)).isoformat()
+        offset = 0
+
+    run_id = _start_run(db, "traderspy_closed_positions", "closed_position_history", task_slot)
+    received = saved = 0
+    try:
+        payload = WhaleDataGateway(settings.whale_data_gateway_url, settings.whale_data_gateway_token).closed_positions(since, offset)
+        rate = payload.get("api_rate_limit") or {}
+        remaining = rate.get("remaining")
+        quota_reserve_reached = remaining is not None and str(remaining).isdigit() and int(remaining) < 60
+        positions = payload["positions"]
+        received = len(positions)
+        accounts, seen = [], set()
+        for item in positions:
+            key = (item["exchange"], item["account_key"])
+            if key not in seen:
+                seen.add(key)
+                accounts.append({
+                    "source": "traderspy", "exchange": item["exchange"],
+                    "account_key": item["account_key"], "account_label": item.get("account_name"),
+                    "last_seen_at": now.isoformat(), "is_tracked": True,
+                })
+        account_rows = []
+        for batch in _chunks(accounts):
+            account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
+        account_ids = {(x["source"], x["exchange"], x["account_key"]): int(x["id"]) for x in account_rows}
+        rows = []
+        for item in positions:
+            account_id = account_ids.get(("traderspy", item["exchange"], item["account_key"]))
+            if account_id is None:
+                found = db.select("whale_accounts", {
+                    "select": "id", "source": "eq.traderspy", "exchange": f"eq.{item['exchange']}",
+                    "account_key": f"eq.{item['account_key']}", "limit": "1",
+                })
+                account_id = int(found[0]["id"]) if found else None
+            if account_id is None:
+                raise RuntimeError("Supabase did not return closed-whale account id")
+            event_material = "|".join(str(item.get(k) or "") for k in (
+                "exchange", "account_id", "position_side", "opened_at", "closed_at", "position_size"
+            ))
+            event_key = hashlib.sha256(event_material.encode("utf-8")).hexdigest()
+            rows.append({
+                "source": "traderspy", "exchange": item["exchange"], "account_key": item["account_key"],
+                "account_label": item.get("account_name"), "symbol": "SOLUSDT",
+                "position_side": item["position_side"], "position_size": item["position_size"],
+                "entry_price": item.get("entry_price"), "close_price": item.get("close_price"),
+                "leverage": item.get("leverage"), "realized_pnl": item.get("realized_pnl"),
+                "roi": item.get("roi"), "notional_usd": item["notional_usd"],
+                "opened_at": item.get("opened_at"), "closed_at": item["closed_at"],
+                "trader_url": item.get("trader_url"), "event_key": event_key,
+                "ingestion_run_id": run_id,
+                "metadata": {"trader_account_id": item.get("account_id"), "raw_position": item.get("raw_position")},
+            })
+        for batch in _chunks(rows):
+            saved += len(db.insert("whale_closed_positions", batch, on_conflict="event_key"))
+        pagination = payload.get("pagination") or {}
+        incomplete = bool(pagination.get("possible_gap"))
+        next_offset = int(pagination.get("next_offset") or (offset + 100))
+        db.update("data_ingestion_runs", {"id": f"eq.{run_id}"}, {
+            "metadata": {"task_slot": task_slot, "cursor_since": since,
+                         "next_offset": next_offset if incomplete else 0,
+                         "pagination_incomplete": incomplete, "pages_requested": pagination.get("pages_requested", 0),
+                         "api_rate_limit": rate, "quota_reserve_reached": quota_reserve_reached},
+        })
+        status = "partial_success" if incomplete else "success"
+        _finish_run(db, run_id, status, received, saved,
+                    "More than two pages remain before the time watermark; pagination will continue next hourly run." if incomplete else None)
+        return {"source": "traderspy_closed_positions", "status": status, "records_received": received,
+                "records_saved": saved, "since": since, "offset": offset,
+                "next_offset": next_offset if incomplete else None, "pagination_incomplete": incomplete,
+                "quota_reserve_reached": quota_reserve_reached, "api_rate_limit": rate, "run_id": run_id,
+                "record_type": "closed_position_level_not_individual_fills"}
+    except Exception as exc:
+        quota_error = "429" in str(exc) or "quota" in str(exc).lower() or "daily_limit_reached" in str(exc).lower()
+        if quota_error:
+            db.update("data_ingestion_runs", {"id": f"eq.{run_id}"}, {
+                "metadata": {"task_slot": task_slot, "cursor_since": since, "next_offset": offset,
+                             "pagination_incomplete": bool(previous_meta.get("pagination_incomplete")),
+                             "quota_reserve_reached": True},
+            })
+        _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
+        raise
+
+
 def run_ingestion(settings, task_type: str, task_slot: str) -> dict:
     db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
     results = []
@@ -321,4 +434,9 @@ def run_ingestion(settings, task_type: str, task_slot: str) -> dict:
                 results.append({"source": "whale_gateway", "status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]})
         else:
             results.append({"source": "whale_gateway", "status": "skipped", "reason": "WHALE_DATA_GATEWAY_URL/TOKEN not configured"})
+        if settings.whale_data_gateway_url and settings.whale_data_gateway_token:
+            try:
+                results.append(ingest_closed_whales(settings, db, task_slot))
+            except Exception as exc:
+                results.append({"source": "traderspy_closed_positions", "status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]})
     return {"task_slot": task_slot, "ingestions": results}
