@@ -748,7 +748,7 @@ def generate_market_report(settings, task_slot: str, ingestion_result: dict) -> 
         marker = "| 个体巨鲸扫描 |"
         pos = markdown.find(marker)
         if pos >= 0:
-            end = markdown.find("\\n", pos)
+            end = markdown.find("\n", pos)
             markdown = markdown[:end+1] + audit_row + markdown[end+1:]
     (root / "README.md").write_text(markdown, encoding="utf-8")
 
