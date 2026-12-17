@@ -344,10 +344,13 @@ def ingest_closed_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             return {"source": "traderspy_closed_positions", "status": "skipped",
                     "reason": "daily quota reserve reached; paused until next UTC day"}
         age = (now - previous_dt).total_seconds()
-        if age < 3600:
+        if previous.get("status") in {"success", "partial_success"} and age < 3600:
             return {"source": "traderspy_closed_positions", "status": "skipped",
                     "reason": "hourly cadence guard",
                     "next_scan_at": (previous_dt + timedelta(hours=1)).isoformat()}
+        if previous.get("status") == "failed" and age < 60:
+            return {"source": "traderspy_closed_positions", "status": "skipped",
+                    "reason": "brief retry backoff after failed attempt"}
 
     if previous_meta.get("pagination_incomplete") and previous_meta.get("cursor_since"):
         since = str(previous_meta["cursor_since"])
