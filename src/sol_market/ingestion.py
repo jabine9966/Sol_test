@@ -194,7 +194,10 @@ def normalize_whale_payload(payload: dict, symbol: str = "SOLUSDT") -> list[dict
             "notional_usd": notional, "leverage": _number(item.get("leverage"), "whale.leverage"),
             "unrealized_pnl": _number(item.get("unrealized_pnl"), "whale.unrealized_pnl"),
             "captured_at": _timestamp(item.get("captured_at", as_of), "whale.captured_at"),
-            "metadata": item.get("metadata") or {},
+            "metadata": {
+                **(item.get("metadata") or {}),
+                **{key: item[key] for key in ("last_event", "last_event_at", "opened_at", "account_url", "entry_price") if item.get(key) is not None},
+            },
         })
     return rows
 
@@ -297,7 +300,7 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
         for batch in _chunks(position_rows):
             saved += len(db.insert("whale_position_snapshots", batch, on_conflict=CONFLICTS["whale_position_snapshots"]))
         _finish_run(db, run_id, "success", received, saved)
-        return {"source": "whale_gateway", "records_received": received, "records_saved": saved, "accounts_upserted": len(account_rows), "run_id": run_id}
+        return {"source": "whale_gateway", "status": "success", "records_received": received, "records_saved": saved, "accounts_upserted": len(account_rows), "run_id": run_id}
     except Exception as exc:
         _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
         raise
@@ -310,4 +313,12 @@ def run_ingestion(settings, task_type: str, task_slot: str) -> dict:
         results.append(ingest_market(settings, db, task_slot))
     if task_type == "whale_scan":
         results.append(ingest_whales(settings, db, task_slot))
+    elif task_type == "full_analysis":
+        if settings.whale_data_gateway_url and settings.whale_data_gateway_token:
+            try:
+                results.append(ingest_whales(settings, db, task_slot))
+            except Exception as exc:
+                results.append({"source": "whale_gateway", "status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]})
+        else:
+            results.append({"source": "whale_gateway", "status": "skipped", "reason": "WHALE_DATA_GATEWAY_URL/TOKEN not configured"})
     return {"task_slot": task_slot, "ingestions": results}
