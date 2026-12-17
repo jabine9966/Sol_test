@@ -1,0 +1,61 @@
+name: SOL market report (QwenPaw snapshots)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/binance/latest/**"
+      - "scripts/**"
+      - "src/sol_market/**"
+      - ".github/workflows/market-report.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sol-market-report-main
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+      - name: Ingest QwenPaw snapshots, analyze and generate report
+        env:
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python scripts/run_market_pipeline.py \
+            --task-type full_analysis \
+            --task-slot "github-\${GITHUB_RUN_ID}" \
+            --requested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - name: Publish report to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md reports/sol_market_dashboard.svg
+          if git diff --cached --quiet; then
+            echo "No report changes to publish."
+            exit 0
+          fi
+          git commit -m "Publish SOL market report"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 5
+          done
+          echo "Failed to publish report after retries."
+          exit 1

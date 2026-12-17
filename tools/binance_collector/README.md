@@ -7,7 +7,7 @@ Standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to clon
 - Writes latest snapshots to `data/binance/latest/`.
 - Keeps a rolling maximum of 8 days of local JSONL history under `var/history/` (not committed).
 - Does not generate trading signals, edit strategies, or change GitHub Actions.
-- Collects every 5 minutes and publishes only the latest snapshot set to `main` every 15 minutes (at Beijing-time minute 00/15/30/45). This avoids a Git commit every 5 minutes.
+- Collects every 5 minutes and publishes only the latest snapshot set to `main` every 15 minutes (at Beijing-time minute 00/15/30/45).
 
 ## Requirements
 - Linux, Python 3.10+
@@ -41,7 +41,7 @@ This installs one cron task every 5 minutes. Collection happens every 5 minutes;
 - GitHub: latest snapshot set only; files are replaced on each successful collection.
 - Local `var/history`: rolling 8 days; older rows are pruned after successful collection.
 - No historical JSONL archive is committed.
-- This collector does not upload historical JSONL to Supabase. The analysis pipeline must ingest historical observations into its designated historical store if it needs multi-window history beyond the latest snapshot.
+- GitHub Actions reads the latest snapshot set, filters unfinished candles, upserts the supplied candle history and calculated derivative windows to Supabase, and generates the README report. It does not read QwenPaw's private local JSONL history.
 
 ## Endpoint caveats
 Binance endpoints have different native periods and history limits. Returned timestamps and native periods are preserved; 5-minute values are not fabricated. Top-trader ratio endpoints are aggregate account/position ratios, not individual whale trades. Order book is a point-in-time depth snapshot, not a reconstructed historical order book.

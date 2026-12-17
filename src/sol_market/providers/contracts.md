@@ -1,81 +1,31 @@
-# 数据接入契约
+# 数据接入契约（当前生产路径）
 
-GitHub Actions 运行环境不能直接调用当前 ChatGPT 会话中的 Binance、TraderSpy 或 Sperax MCP 工具。生产运行必须配置可从服务器访问的 HTTPS 数据网关；本项目不把 MCP 对话结果伪装成服务器数据。
+## 市场数据：QwenPaw → GitHub 快照
 
-## 市场数据网关
+GitHub Actions不再直接请求Binance，也不再依赖Cloudflare Binance代理。生产市场数据源为仓库内QwenPaw维护的 `data/binance/latest/` 快照目录。
 
-配置 GitHub Actions secrets：
-- `MARKET_DATA_GATEWAY_URL`：HTTPS 网关根地址
-- `MARKET_DATA_GATEWAY_TOKEN`：Bearer token
+必须存在：`manifest.json`、`klines.json`、`open_interest.json`、`taker_flow.json`、`top_trader_accounts.json`、`top_trader_positions.json`、`orderbook.json`、`mark_premium_funding.json`。
 
-提供：
-`GET /v1/sol/perpetual/snapshot?symbol=SOLUSDT&timeframes=5m,15m,30m,1h,2h,4h`
+manifest必须为 `status=completed`、`symbol=SOLUSDT`，七个数据集全部为 `ok`。快照文件的 `schema_version` 必须为1，时间戳为Unix毫秒或带时区ISO-8601。未收盘K线会按manifest采集时间过滤，不得用于指标和策略。
 
-顶层 JSON：
-- `as_of`：带时区的 ISO-8601 UTC 采集时间
-- `candles`：按 timeframe 分组的 OHLCV 数组，timeframe为5m/15m/30m/1h/2h/4h。每根K线含open_time、close_time、open、high、low、close，及可选volume、quote_volume、trade_count；只提供已收盘K线。
-- `open_interest`：数组；每条含source、exchange、symbol、interval、captured_at、oi_contracts、oi_usd、oi_change、oi_change_pct、metadata。interval支持5m/15m/30m/1h/2h/4h/8h。
-- `taker_flow`：数组；每条含source、exchange、symbol、interval、captured_at、taker_buy_volume、taker_sell_volume、volume_delta、cvd_value、可选cvd_baseline、metadata。
-- `market_structure`：数组；每条含source、exchange、symbol、structure_type、trader_group、interval、captured_at、long_ratio、short_ratio、long_short_ratio、metadata。
-- `funding`：数组；每条含source、exchange、symbol、captured_at、funding_rate、可选next_funding_time、可选interval、metadata。
-- `liquidations`：数组；每条含source、exchange、symbol、interval、captured_at、long_liquidation_usd、short_liquidation_usd、可选total_liquidation_usd、metadata。
-- `source_status`：对象；每个数据源至少给出status（ok/healthy/success等）及可选updated_at、error。error/failed/stale/blocked/unavailable会使采集失败。
+K线周期为5m/15m/30m/1h/2h/4h。衍生品序列以5m原始粒度为基础，程序计算5m/15m/30m/1h/2h/4h/8h窗口：
+- OI：`open_interest.json.data.history_5m` 的 `sumOpenInterest` 和 `sumOpenInterestValue`
+- 主动买卖/CVD：`taker_flow.json.data` 的 `buyVol`、`sellVol`
+- Top Trader账户比例：`top_trader_accounts.json.data`
+- Top Trader持仓比例：`top_trader_positions.json.data`
+- 订单簿：`orderbook.json.data.bids/asks`
+- 资金费率：`mark_premium_funding.json.data.premium_index`
 
-示意结构（数值仅为格式示例，不代表真实行情）：
+Top Trader账户/持仓比例是交易所聚合指标，不是单个巨鲸账户或实际逐笔成交。单账户巨鲸监测继续使用独立TraderSpy接入，不得混用。
 
-```json
-{
-  "as_of": "2026-01-01T00:00:00Z",
-  "candles": {
-    "15m": [{
-      "open_time": "2026-01-01T00:00:00Z",
-      "close_time": "2026-01-01T00:15:00Z",
-      "open": 100,
-      "high": 101,
-      "low": 99,
-      "close": 100.5,
-      "volume": 1234
-    }]
-  },
-  "open_interest": [{
-    "source": "binance",
-    "exchange": "binance",
-    "interval": "15m",
-    "captured_at": "2026-01-01T00:15:00Z",
-    "oi_usd": 1000000
-  }],
-  "taker_flow": [],
-  "market_structure": [],
-  "funding": [],
-  "liquidations": [],
-  "source_status": {"binance": {"status": "ok"}}
-}
-```
+## Supabase持久化
 
-## 巨鲸数据网关
+GitHub Actions使用 `SUPABASE_URL` 与 `SUPABASE_SERVICE_ROLE_KEY`。Service Role Key只能保存在Actions secrets，不得写入仓库、README、前端或日志。
 
-配置 `WHALE_DATA_GATEWAY_URL` 和 `WHALE_DATA_GATEWAY_TOKEN`。提供：
-`GET /v1/sol/perpetual/whales?min_notional_usd=500000&exchanges=binance,hyperliquid,bybit,okx&windows=15m,2h,4h,8h`
+每次完整运行：校验QwenPaw manifest和七个数据集；过滤未收盘K线；将K线、OI、主动买卖/CVD、Top Trader比例和资金费率按现有唯一约束upsert到Supabase；生成技术分析和交易信号；将报告结构化写入 `market_reports`；更新仓库README和SVG图表。
 
-顶层JSON包含带时区的 `as_of` 和 `positions` 数组。每条仓位包含：
-- source、exchange、account_key（稳定且可重复识别的账户标识）
-- symbol、position_side（LONG或SHORT）
-- notional_usd（严格大于500000才入库）
-- captured_at（带时区）
-- 可选account_label、position_size、mark_price、leverage、unrealized_pnl、metadata
+QwenPaw快照每15分钟上传一次，GitHub只保留最新快照；历史K线和聚合衍生品观察由GitHub Actions持续写入Supabase。采集缺失、快照过期或校验失败时必须明确标注，过期快照禁止产生新开仓信号。
 
-同一账户的多空仓位分别记录。交易所限定为Binance、Hyperliquid、Bybit、OKX。稳定账户标识应避免存储不必要的个人信息。
+## 历史胜率与概率
 
-## 数据库写入和幂等
-
-服务端使用 `SUPABASE_URL` 与 `SUPABASE_SERVICE_ROLE_KEY` 两个 GitHub Actions secrets。Service Role Key仅能作为Actions secret使用，禁止写入前端、README、日志或代码。
-
-项目使用现有唯一约束执行PostgREST upsert：
-- K线：source/exchange/symbol/timeframe/open_time
-- OI、taker flow、爆仓：source/exchange/symbol/interval/captured_at
-- 市场结构：source/exchange/symbol/structure_type/trader_group/interval/captured_at
-- 资金费率：source/exchange/symbol/captured_at
-- 巨鲸账户：source/exchange/account_key
-- 巨鲸仓位：whale_account_id/symbol/position_side/captured_at
-
-网关和采集器必须遵守数据商API权限、速率限制和服务条款。项目客户端对上游请求默认至少间隔1秒，遇到429/5xx按Retry-After和有上限的退避策略重试；Supabase写入分批执行。采集状态写入data_ingestion_runs，失败状态必须记录错误摘要，不得将部分失败标记为成功。
+当前数据库表结构中没有信号生命周期/结果统计表。本次改造不创建替代胜率算法、不虚构概率，也不改变任何既有统计逻辑；报告只在存在真实历史统计记录时才应显示概率。

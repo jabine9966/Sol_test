@@ -1,0 +1,92 @@
+import json
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sol_market.providers.qwenpaw import build_market_payload, load_bundle
+
+
+class QwenPawSnapshotTests(unittest.TestCase):
+    def _write(self, root, name, value):
+        (root / name).write_text(json.dumps(value), encoding="utf-8")
+
+    def test_closed_candles_and_derivatives_windows_are_normalized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            as_of_ms = 1_800_000_000_000
+            collected = datetime.fromtimestamp(as_of_ms / 1000, tz=timezone.utc).isoformat()
+            files = {
+                "klines.json": {"data": {}},
+                "open_interest.json": {"data": {"current": {"openInterest": "100"}, "history_5m": []}},
+                "taker_flow.json": {"data": []},
+                "top_trader_accounts.json": {"data": []},
+                "top_trader_positions.json": {"data": []},
+                "orderbook.json": {"data": {"bids": [["99", "10"]], "asks": [["100", "10"]]}},
+                "mark_premium_funding.json": {"data": {"premium_index": {
+                    "lastFundingRate": "0.0001", "time": as_of_ms, "nextFundingTime": as_of_ms + 8 * 3600000
+                }, "funding_history": []}},
+            }
+            for tf in ("5m", "15m", "30m", "1h", "2h", "4h"):
+                step = {"5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000}[tf]
+                rows = []
+                for i in range(40):
+                    start = as_of_ms - (40 - i) * step
+                    rows.append({
+                        "open_time_ms": start, "close_time_ms": start + step - 1,
+                        "open": 100, "high": 102, "low": 99, "close": 101,
+                        "volume": 5, "quote_volume": 505, "trade_count": 10
+                    })
+                rows.append({
+                    "open_time_ms": as_of_ms, "close_time_ms": as_of_ms + step - 1,
+                    "open": 101, "high": 103, "low": 100, "close": 102,
+                    "volume": 5, "quote_volume": 510, "trade_count": 10
+                })
+                files["klines.json"]["data"][tf] = rows
+
+            for i in range(101):
+                ts = as_of_ms - (100 - i) * 300000
+                files["open_interest.json"]["data"]["history_5m"].append({
+                    "sumOpenInterest": str(1000 + i), "sumOpenInterestValue": str((1000 + i) * 100),
+                    "timestamp": ts
+                })
+                files["taker_flow.json"]["data"].append({
+                    "buyVol": "12", "sellVol": "8", "buySellRatio": "1.5", "timestamp": ts
+                })
+                for key in ("top_trader_accounts.json", "top_trader_positions.json"):
+                    files[key]["data"].append({
+                        "symbol": "SOLUSDT", "longAccount": "0.6", "shortAccount": "0.4",
+                        "longShortRatio": "1.5", "timestamp": ts
+                    })
+
+            for name, wrapper in files.items():
+                wrapper.update({"schema_version": 1, "symbol": "SOLUSDT", "collected_at": collected, "source": "Binance USD-M Futures"})
+                self._write(root, name, wrapper)
+            datasets = {name: {"status": "ok"} for name in (
+                "klines", "open_interest", "taker_flow", "top_trader_accounts",
+                "top_trader_positions", "orderbook", "mark_premium_funding"
+            )}
+            self._write(root, "manifest.json", {
+                "schema_version": 1, "status": "completed", "symbol": "SOLUSDT",
+                "collected_at": collected, "datasets": datasets
+            })
+
+            bundle = load_bundle(root)
+            payload = build_market_payload(bundle)
+            self.assertEqual(len(payload["candles"]["15m"]), 40)
+            self.assertEqual(payload["open_interest"][-1]["interval"], "8h")
+            self.assertEqual(len(payload["market_structure"]), 14)
+            self.assertAlmostEqual(payload["taker_flow"][0]["volume_delta"], 4.0)
+
+    def test_incomplete_manifest_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "manifest.json").write_text(json.dumps({
+                "status": "partial", "symbol": "SOLUSDT", "datasets": {}
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not a completed"):
+                load_bundle(root)
+
+
+if __name__ == "__main__":
+    unittest.main()

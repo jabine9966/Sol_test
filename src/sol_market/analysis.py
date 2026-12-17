@@ -4,8 +4,8 @@ from sol_market.indicators import sma, ema, rsi, macd, atr, bollinger
 
 
 def analyze_candles(candles: list[dict]) -> dict:
-    if len(candles) < 60:
-        raise ValueError("at least 60 closed candles are required for stable multi-indicator analysis")
+    if len(candles) < 35:
+        raise ValueError("at least 35 closed candles are required for RSI/MACD analysis")
     ordered = sorted(candles, key=lambda x: x["close_time"])
     highs = [float(x["high"]) for x in ordered]
     lows = [float(x["low"]) for x in ordered]
@@ -31,4 +31,5 @@ def analyze_candles(candles: list[dict]) -> dict:
         "bollinger_middle": latest(bb["middle"]),
         "bollinger_lower": latest(bb["lower"]),
         "closed_candle_time": ordered[last]["close_time"],
+        "closed_candle_count": len(ordered),
     }

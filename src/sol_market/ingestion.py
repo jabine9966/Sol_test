@@ -5,7 +5,8 @@ import math
 from datetime import datetime, timezone
 from typing import Any
 
-from sol_market.providers.gateway import MarketDataGateway, WhaleDataGateway
+from sol_market.providers.qwenpaw import QwenPawSnapshotProvider
+from sol_market.providers.gateway import WhaleDataGateway
 from sol_market.supabase import SupabaseRest
 
 TIMEFRAMES = {"5m", "15m", "30m", "1h", "2h", "4h"}
@@ -56,14 +57,9 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
     as_of = _timestamp(payload.get("as_of"), "as_of")
     _source_status_ok(payload)
     normalized: dict[str, list[dict]] = {
-        "market_candles": [],
-        "oi_snapshots": [],
-        "taker_flow_snapshots": [],
-        "market_structure_snapshots": [],
-        "funding_rate_snapshots": [],
-        "liquidation_snapshots": [],
+        "market_candles": [], "oi_snapshots": [], "taker_flow_snapshots": [],
+        "market_structure_snapshots": [], "funding_rate_snapshots": [], "liquidation_snapshots": [],
     }
-
     candles = payload.get("candles")
     if not isinstance(candles, dict) or not candles:
         raise ValueError("candles must contain timeframe arrays")
@@ -72,10 +68,8 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             raise ValueError(f"unsupported candle timeframe or invalid array: {timeframe}")
         for item in items:
             row = {
-                "source": item.get("source", "binance"),
-                "exchange": item.get("exchange", "binance"),
-                "symbol": item.get("symbol", symbol),
-                "timeframe": timeframe,
+                "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
+                "symbol": item.get("symbol", symbol), "timeframe": timeframe,
                 "open_time": _timestamp(item.get("open_time"), "candle.open_time"),
                 "close_time": _timestamp(item.get("close_time"), "candle.close_time"),
                 "open": _number(item.get("open"), "candle.open", optional=False),
@@ -93,16 +87,15 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             if datetime.fromisoformat(row["close_time"]) > datetime.fromisoformat(as_of):
                 raise ValueError("candle close_time is later than market as_of")
             normalized["market_candles"].append(row)
-
     if not normalized["market_candles"]:
         raise ValueError("market gateway returned no candle records")
 
     open_interest = payload.get("open_interest", []) or []
     taker_flow = payload.get("taker_flow", []) or []
     if not open_interest:
-        raise ValueError("market gateway returned no open-interest records")
+        raise ValueError("market payload returned no open-interest records")
     if not taker_flow:
-        raise ValueError("market gateway returned no taker-flow records")
+        raise ValueError("market payload returned no taker-flow records")
 
     for item in open_interest:
         interval = item.get("interval", item.get("window"))
@@ -116,7 +109,6 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "captured_at": _timestamp(item.get("captured_at", as_of), "oi.captured_at"),
             "metadata": item.get("metadata") or {},
         })
-
     for item in taker_flow:
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
@@ -132,7 +124,6 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "captured_at": _timestamp(item.get("captured_at", as_of), "taker_flow.captured_at"),
             "metadata": item.get("metadata") or {},
         })
-
     for item in payload.get("market_structure", []) or []:
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
@@ -152,7 +143,6 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "interval": interval, "captured_at": _timestamp(item.get("captured_at", as_of), "market_structure.captured_at"),
             "metadata": item.get("metadata") or {},
         })
-
     for item in payload.get("funding", []) or []:
         normalized["funding_rate_snapshots"].append({
             "source": item.get("source", "binance"), "exchange": item.get("exchange", "binance"),
@@ -162,7 +152,6 @@ def normalize_market_payload(payload: dict, symbol: str = "SOLUSDT") -> dict[str
             "captured_at": _timestamp(item.get("captured_at", as_of), "funding.captured_at"),
             "metadata": item.get("metadata") or {},
         })
-
     for item in payload.get("liquidations", []) or []:
         interval = item.get("interval", item.get("window"))
         if interval not in WINDOWS:
@@ -257,17 +246,20 @@ def _finish_run(db: SupabaseRest, run_id: int, status: str, received: int, saved
 
 
 def ingest_market(settings, db: SupabaseRest, task_slot: str) -> dict:
-    run_id = _start_run(db, "market_gateway", "market_snapshot", task_slot)
+    run_id = _start_run(db, "binance_qwenpaw", "market_snapshot", task_slot)
     received = saved = 0
     try:
-        payload = MarketDataGateway(settings.market_data_gateway_url, settings.market_data_gateway_token).snapshot(settings.symbol)
+        provider = QwenPawSnapshotProvider(settings.snapshot_dir)
+        payload = provider.snapshot(settings.symbol)
         normalized = normalize_market_payload(payload, settings.symbol)
         for table, rows in normalized.items():
             received += len(rows)
             saved += _persist_rows(db, table, rows, run_id)
         _finish_run(db, run_id, "success", received, saved)
-        return {"source": "market_gateway", "records_received": received, "records_saved": saved, "run_id": run_id,
-                "tables": {table: len(rows) for table, rows in normalized.items()}}
+        return {
+            "source": "binance_qwenpaw", "records_received": received, "records_saved": saved,
+            "run_id": run_id, "tables": {table: len(rows) for table, rows in normalized.items()},
+        }
     except Exception as exc:
         _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
         raise
@@ -286,7 +278,7 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
             key = (row["source"], row["exchange"], row["account_key"])
             if key not in seen:
                 seen.add(key)
-                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label") } | {"last_seen_at": datetime.now(timezone.utc).isoformat(), "is_tracked": True})
+                accounts.append({k: row[k] for k in ("source", "exchange", "account_key", "account_label")} | {"last_seen_at": datetime.now(timezone.utc).isoformat(), "is_tracked": True})
         account_rows = []
         for batch in _chunks(accounts):
             account_rows.extend(db.insert("whale_accounts", batch, on_conflict=CONFLICTS["whale_accounts"]))
@@ -305,8 +297,7 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
         for batch in _chunks(position_rows):
             saved += len(db.insert("whale_position_snapshots", batch, on_conflict=CONFLICTS["whale_position_snapshots"]))
         _finish_run(db, run_id, "success", received, saved)
-        return {"source": "whale_gateway", "records_received": received, "records_saved": saved,
-                "accounts_upserted": len(account_rows), "run_id": run_id}
+        return {"source": "whale_gateway", "records_received": received, "records_saved": saved, "accounts_upserted": len(account_rows), "run_id": run_id}
     except Exception as exc:
         _finish_run(db, run_id, "failed", received, saved, f"{type(exc).__name__}: {exc}"[:1000])
         raise
@@ -315,8 +306,8 @@ def ingest_whales(settings, db: SupabaseRest, task_slot: str) -> dict:
 def run_ingestion(settings, task_type: str, task_slot: str) -> dict:
     db = SupabaseRest(settings.supabase_url, settings.supabase_service_role_key)
     results = []
-    if task_type in {"full_analysis", "data_refresh"}:
+    if task_type in {"full_analysis", "data_refresh", "report_only"}:
         results.append(ingest_market(settings, db, task_slot))
-    if task_type in {"full_analysis", "whale_scan"}:
+    if task_type == "whale_scan":
         results.append(ingest_whales(settings, db, task_slot))
     return {"task_slot": task_slot, "ingestions": results}
