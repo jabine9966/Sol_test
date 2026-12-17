@@ -36,12 +36,12 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Ingest QwenPaw snapshots, analyze and generate report
         env:
-          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           python scripts/run_market_pipeline.py \
             --task-type full_analysis \
-            --task-slot "github-\${GITHUB_RUN_ID}" \
+            --task-slot "github-${GITHUB_RUN_ID}" \
             --requested-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - name: Publish report to main
         run: |

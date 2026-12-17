@@ -26,7 +26,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sol-market-pipeline-\${{ inputs.task_slot }}
+  group: sol-market-pipeline-${{ inputs.task_slot }}
   cancel-in-progress: false
 
 jobs:
@@ -61,13 +61,13 @@ jobs:
           python-version: "3.12"
       - name: Validate trigger and run QwenPaw snapshot pipeline
         env:
-          TASK_TYPE: \${{ inputs.task_type }}
-          TASK_SLOT: \${{ inputs.task_slot }}
-          REQUESTED_AT: \${{ inputs.requested_at }}
-          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          WHALE_DATA_GATEWAY_URL: \${{ secrets.WHALE_DATA_GATEWAY_URL }}
-          WHALE_DATA_GATEWAY_TOKEN: \${{ secrets.WHALE_DATA_GATEWAY_TOKEN }}
+          TASK_TYPE: ${{ inputs.task_type }}
+          TASK_SLOT: ${{ inputs.task_slot }}
+          REQUESTED_AT: ${{ inputs.requested_at }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WHALE_DATA_GATEWAY_URL: ${{ secrets.WHALE_DATA_GATEWAY_URL }}
+          WHALE_DATA_GATEWAY_TOKEN: ${{ secrets.WHALE_DATA_GATEWAY_TOKEN }}
         run: |
           python scripts/run_market_pipeline.py \
             --task-type "$TASK_TYPE" \
