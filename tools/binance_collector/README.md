@@ -1,13 +1,13 @@
 # Binance SOLUSDT collector
 
-A standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to clone this repository, configure Git credentials, run `./install.sh`, then use `./run_once.sh` for diagnostics and `./setup_scheduler.sh` after validation.
+Standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to clone the repository, configure Git access, install, run a manual test, and then enable the schedule.
 
 ## Scope
 - Collects SOLUSDT USD-M public market data.
-- Writes latest validated snapshots to `data/binance/latest/`.
-- Keeps a rolling 8-day local JSONL history under `var/history/` (not committed).
+- Writes latest snapshots to `data/binance/latest/`.
+- Keeps a rolling maximum of 8 days of local JSONL history under `var/history/` (not committed).
 - Does not generate trading signals, edit strategies, or change GitHub Actions.
-- Uploads only latest snapshots, never the local history.
+- Uploads only latest snapshots to the repository's `main` branch.
 
 ## Requirements
 - Linux, Python 3.10+
@@ -17,20 +17,33 @@ A standalone Linux collector for Binance USD-M Futures. QwenPaw only needs to cl
 ## Install and test
 ```bash
 cd tools/binance_collector
-./install.sh
 cp .env.example .env
-./run_once.sh
+# Edit REPO_DIR in .env to the absolute path of the Sol_test clone.
+bash install.sh
+bash run_once.sh
 ```
-The collector uses public endpoints; no Binance API key is required. Configure `REPO_DIR` in `.env` to the absolute path of the cloned Sol_test repository. Never commit `.env`.
+The collector uses public endpoints; no Binance API key is required. Never commit `.env`.
+
+After a successful manual collection, test GitHub upload:
+```bash
+bash run_and_upload.sh
+```
+Git push authentication must already be configured securely (prefer SSH deploy key or OS credential helper). Never place tokens in a URL, command history, or repository file.
 
 ## Schedule
-`./setup_scheduler.sh` installs a user crontab entry every 5 minutes. It does not change the separate light-server GitHub Actions trigger. The collector runs on minute 00,05,...55 (Asia/Shanghai system timezone recommended). Ensure the host timezone is Asia/Shanghai or set `TZ=Asia/Shanghai` in cron.
+After manual collection and upload both succeed:
+```bash
+bash setup_scheduler.sh
+```
+This installs one cron task every 5 minutes. It does not change the separate light-server GitHub Actions trigger. Set the Linux host timezone to Asia/Shanghai if the schedule is expected to align with Beijing time.
 
 ## Data retention
-- GitHub: latest snapshot files only.
-- Local `var/history`: rolling 8 days; old JSONL rows are pruned after each successful run.
-- No unlimited history commits.
-- This collector does not upload history to Supabase. A later analysis pipeline can ingest the local history or snapshots into the designated historical store.
+- GitHub: latest snapshot set only; files are replaced on each successful collection.
+- Local `var/history`: rolling 8 days; older rows are pruned after successful collection.
+- No historical JSONL archive is committed.
+- This collector does not upload historical JSONL to Supabase. The analysis pipeline must ingest historical observations into its designated historical store if it needs multi-window history beyond the latest snapshot.
 
-## Important
-Binance data endpoints have different native periods and retention windows. The collector preserves returned timestamps and period labels; it never fabricates 5-minute values. An endpoint returning no data or a non-200 response is marked failed. Manifest is `completed` only if all required collectors succeed.
+## Endpoint caveats
+Binance endpoints have different native periods and history limits. Returned timestamps and native periods are preserved; 5-minute values are not fabricated. Top-trader ratio endpoints are aggregate account/position ratios, not individual whale trades. Order book is a point-in-time depth snapshot, not a reconstructed historical order book.
+
+The manifest is `completed` only when all seven dataset groups succeed. Partial collection exits non-zero, so the upload script is not run and the last published GitHub snapshot remains intact.
