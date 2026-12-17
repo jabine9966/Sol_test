@@ -17,10 +17,10 @@ class JsonHttpClient:
         self.retries = max(0, retries)
         self._last_request = 0.0
 
-    def get(self, url: str, params: dict | None = None):
+    def get(self, url: str, params: dict | None = None, extra_headers: dict | None = None):
         if params:
             url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
-        return self._request("GET", url, None)
+        return self._request("GET", url, None, extra_headers)
 
     def post(self, url: str, payload: dict | list, extra_headers: dict | None = None):
         return self._request("POST", url, payload, extra_headers)
