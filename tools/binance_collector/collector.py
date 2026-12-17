@@ -88,6 +88,7 @@ def collect():
     capture("taker_flow", lambda: request_json("/futures/data/takerlongshortRatio", {"symbol":SYMBOL,"period":"5m","limit":500}))
     capture("top_trader_accounts", lambda: request_json("/futures/data/topLongShortAccountRatio", {"symbol":SYMBOL,"period":"5m","limit":500}))
     capture("top_trader_positions", lambda: request_json("/futures/data/topLongShortPositionRatio", {"symbol":SYMBOL,"period":"5m","limit":500}))
+    capture("global_account_ratio", lambda: request_json("/futures/data/globalLongShortAccountRatio", {"symbol":SYMBOL,"period":"5m","limit":500}))
     capture("orderbook", lambda: request_json("/fapi/v1/depth", {"symbol":SYMBOL,"limit":DEPTH_LIMIT}))
     capture("mark_premium_funding", lambda: {
         "premium_index": request_json("/fapi/v1/premiumIndex", {"symbol":SYMBOL}),
@@ -124,7 +125,7 @@ def collect():
             "collected_at":item["collected_at"],"data":item["data"]
         })
         files[filename] = {"status":"ok","path":f"data/binance/latest/{filename}"}
-    complete = not errors and len(files) == 7
+    complete = not errors and len(files) == 8
     manifest = {
         "schema_version":1,"status":"completed" if complete else "partial",
         "symbol":SYMBOL,"started_at":started,"collected_at":now_iso(),
