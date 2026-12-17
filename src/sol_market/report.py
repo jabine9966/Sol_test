@@ -411,7 +411,7 @@ def _build_report(settings, task_slot: str, ingestion_result: dict, bundle: dict
 
 | 交易所 | Wallet地址/账户标识 | 方向 | 名义价值(USD) | 杠杆 | 未实现盈亏(USD) | 周期内仓位变化 | 实际成交明细 |
 |---|---|---|---:|---:|---:|---|---|
-| — | — | — | — | — | — | ${whale_text} | 当前报告未取得逐账户成交记录 |
+| — | — | — | — | — | — | {whale_text} | 当前报告未取得逐账户成交记录 |
 
 本次未执行TraderSpy巨鲸扫描时，上表保持缺失状态；不会用Top Trader聚合比例替代个体巨鲸地址或实际成交明细。
 
